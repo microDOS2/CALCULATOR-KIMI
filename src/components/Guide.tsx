@@ -1,33 +1,67 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
-import { BookOpen, Lightbulb, MousePointer, Sparkles, ShieldCheck, ClipboardList, ToggleLeft, Package, FileSpreadsheet } from "lucide-react";
+import { BarChart3, BookOpen, Lightbulb, MousePointer, Sparkles, ShieldCheck, ClipboardList, ToggleLeft, Package, FileSpreadsheet, Save, ShoppingCart } from "lucide-react";
 import { DependencyFlowChart } from "./DependencyFlowChart";
+import { HelpWorkflow } from "@/components/HelpVisual";
 
-export function Guide() {
+export function Guide({ onOpenTab }: { onOpenTab?: (tab: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const openTab = (tab: string) => {
+    setOpen(false);
+    onOpenTab?.(tab);
+  };
+  const scrollToSection = (id: string) => {
+    const target = document.getElementById(id);
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    requestAnimationFrame(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-sm">
+        <Button size="sm" title="Open the user guide" className="gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-sm">
           <BookOpen className="h-4 w-4 text-emerald-600" /> Guide
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto grid-cols-[minmax(0,1fr)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="text-lg flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-primary" />
             User Guide
           </DialogTitle>
           <DialogDescription className="text-sm">
-            Complete walkthrough of all 22 tabs and every feature.
+            Start with the essential workflow, then find detailed instructions for every calculator tab.
           </DialogDescription>
         </DialogHeader>
+
+        <HelpWorkflow
+          ariaLabel="Essential calculator workflow"
+          onOpenTab={openTab}
+          items={[
+            { label: "Product", description: "Define items and ingredients", icon: Package, tab: "product" },
+            { label: "Costs", description: "Choose channels and enter costs", icon: ShoppingCart, tab: "costs" },
+            { label: "Dashboard", description: "Review results and warnings", icon: BarChart3, tab: "dashboard" },
+            { label: "Scenarios", description: "Save and compare models", icon: Save, tab: "scenarios" },
+          ]}
+        />
+
+        <nav aria-label="Guide sections" className="flex flex-wrap gap-1 rounded-lg border bg-muted/30 p-2 text-sm">
+          <Button variant="link" size="sm" onClick={() => scrollToSection("guide-start")}>Start here</Button>
+          <Button variant="link" size="sm" onClick={() => scrollToSection("guide-model-flow")}>How the model connects</Button>
+          <Button variant="link" size="sm" onClick={() => scrollToSection("guide-tabs")}>All 22 tabs</Button>
+          <Button variant="link" size="sm" onClick={() => scrollToSection("guide-checks")}>Checks and audit</Button>
+          <Button variant="link" size="sm" onClick={() => scrollToSection("guide-tips")}>Quick tips</Button>
+        </nav>
+
+        <div id="guide-start" className="scroll-mt-4 space-y-4">
 
         {/* Color Legend */}
         <div className="mt-2 mb-4 p-3 rounded-lg border bg-gradient-to-r from-slate-50 to-white dark:from-slate-900 dark:to-slate-950">
           <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">Tab Color Guide</p>
-          <div className="grid grid-cols-5 gap-x-2 gap-y-1.5">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 sm:grid-cols-3">
             {[
               { label: "Foundation", cls: "bg-blue-100 text-blue-700 border-blue-200", tabs: "1-3" },
               { label: "B2C Sales", cls: "bg-indigo-100 text-indigo-700 border-indigo-200", tabs: "4" },
@@ -42,22 +76,21 @@ export function Guide() {
             ].map((g) => (
               <span key={g.label} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${g.cls}`}>
                 <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0" />
-                <span className="truncate">{g.label}</span> <span className="opacity-60 font-normal shrink-0">({g.tabs})</span>
+                <span>{g.label}</span> <span className="opacity-60 font-normal shrink-0">({g.tabs})</span>
               </span>
             ))}
           </div>
         </div>
 
-        {/* Blank Slate Philosophy */}
+        {/* User-controlled active assumptions */}
         <div className="p-3 rounded-lg border bg-gradient-to-r from-amber-50 to-amber-100/30 dark:from-amber-950/20 dark:to-amber-900/10">
           <p className="text-xs font-semibold text-amber-800 mb-2 flex items-center gap-1.5">
-            <ToggleLeft className="h-3.5 w-3.5" /> Blank Slate Philosophy
+            <ToggleLeft className="h-3.5 w-3.5" /> You Choose What Is Active
           </p>
           <p className="text-xs text-amber-700 leading-relaxed">
-            <strong>Nothing is pre-selected.</strong> All channels (Retail, Wholesale, Distributor) start unchecked.
-            All subscription plans start inactive. All commission channels start unchecked.
-            You must consciously choose every assumption. This prevents hidden defaults from silently
-            skewing your analysis. Enable what you need, leave the rest off.
+            <strong>Channels, subscriptions, and commissions start inactive.</strong> Enable only what your business uses.
+            A sample product and example costs are included so you can explore immediately. Review and replace those
+            sample values with your own assumptions before relying on the results.
           </p>
         </div>
 
@@ -73,9 +106,17 @@ export function Guide() {
             but for margin analysis we divide by packs. Only Retail has a default ($2.50). Wholesale and Distributor <strong>must be defined by you</strong>.
           </p>
         </div>
+        </div>
 
         {/* Dependency Flow Chart */}
-        <DependencyFlowChart />
+        <details id="guide-model-flow" className="scroll-mt-4 rounded-lg border bg-card">
+          <summary className="cursor-pointer p-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            How your model connects
+          </summary>
+          <div className="min-w-0 max-w-full px-2 pb-2">
+            <DependencyFlowChart />
+          </div>
+        </details>
 
         {/* Bulk Import & Export Reference */}
         <div className="p-3 rounded-lg border bg-gradient-to-r from-sky-50 to-sky-100/30 dark:from-sky-950/20 dark:to-sky-900/10">
@@ -95,12 +136,24 @@ export function Guide() {
           </div>
         </div>
 
+        <details className="rounded-lg border bg-card p-3 text-xs">
+          <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Common terms</summary>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div><dt className="font-semibold">SKU</dt><dd className="text-muted-foreground">Stock-keeping unit: one product or product variant in your model.</dd></div>
+            <div><dt className="font-semibold">COGS</dt><dd className="text-muted-foreground">Cost of goods sold: the direct cost to produce the packs you sell.</dd></div>
+            <div><dt className="font-semibold">MOQ</dt><dd className="text-muted-foreground">Minimum order quantity: the purchase volume required for a supplier price or discount.</dd></div>
+            <div><dt className="font-semibold">MRR</dt><dd className="text-muted-foreground">Monthly recurring revenue from active subscriptions.</dd></div>
+            <div><dt className="font-semibold">KPI</dt><dd className="text-muted-foreground">Key performance indicator: an important metric used to review the model.</dd></div>
+            <div><dt className="font-semibold">Scenario</dt><dd className="text-muted-foreground">A saved version of your complete model, including its label and notes.</dd></div>
+          </dl>
+        </details>
+
         <div className="space-y-6 text-sm">
-          <section>
-            <h3 className="font-semibold text-base mb-2 flex items-center gap-2">
+          <details id="guide-tabs" className="scroll-mt-4 rounded-lg border bg-card p-3">
+            <summary className="cursor-pointer font-semibold text-base flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <MousePointer className="h-4 w-4 text-primary" />
-              Step-by-Step Walkthrough
-            </h3>
+              All 22 tabs · Step-by-step reference
+            </summary>
             <p className="text-xs text-muted-foreground mb-3">
               Follow these steps in order to build a complete channel model. Each tab builds on the previous one.
             </p>
@@ -154,13 +207,13 @@ export function Guide() {
                 <span className="font-medium text-amber-700">Campaigns (Tab 16)</span> — Model time-boxed promotions like "Black Friday: 20% off for 2 weeks." Set discount %, duration, volume uplift %, and affected channels. The impact analysis shows Revenue At Risk, Margin Compression, and Net Annual Effect. If volume uplift outweighs the discount, net effect is green (positive). Includes before/during/after revenue comparison chart.
               </li>
               <li className="pl-1 border-l-2 border-l-slate-300">
-                <span className="font-medium text-slate-700">Scenarios (Tab 17)</span> — Save your current model configuration with a label and an optional note/description. Load previously saved scenarios. Delete or clear all. Scenarios persist in localStorage and survive browser restarts. Each scenario captures the complete state of all 17 tabs. Notes help you remember the rationale behind each saved scenario.
+                <span className="font-medium text-slate-700">Scenarios (Tab 17)</span> — Save your current model configuration with a label and an optional note/description. Load previously saved scenarios. Delete or clear all. Scenarios are saved in this browser and survive browser restarts. Each scenario captures your complete model. Notes help you remember the rationale behind each saved scenario.
               </li>
               <li className="pl-1 border-l-2 border-l-slate-300">
                 <span className="font-medium text-slate-700">Compare (Tab 18)</span> — Load two saved scenarios side-by-side. Compare 13 key metrics (price, margin, break-even, volume, profit, shipping, COGS) with green/red delta indicators showing percentage change. Scenario notes appear in dropdowns and card headers for context. This is the fastest way to evaluate strategic decisions.
               </li>
               <li className="pl-1 border-l-2 border-l-slate-300">
-                <span className="font-medium text-slate-700">Audit Log (Tab 19)</span> — A complete temporal change log that records every meaningful edit to your model with timestamp, category, field name, and old→new value diff. Filter by category (Product, Channels, Overrides, etc.) or search by field name. Shows 4 summary stats (total entries, categories touched, first/latest change). Clearable. This is the true audit trail — not a snapshot, but a chronological record of who changed what and when.
+                <span className="font-medium text-slate-700">Audit Log (Tab 19)</span> — A chronological change history that records every meaningful edit to your model with timestamp, category, field name, and old→new value diff. Filter by category (Product, Channels, Overrides, etc.) or search by field name. Shows 4 summary stats (total entries, categories touched, first/latest change). Clearable. This is the true audit trail — not a snapshot, but a chronological record of who changed what and when.
               </li>
               <li className="pl-1 border-l-2 border-l-emerald-300">
                 <span className="font-medium text-emerald-700">Marketing (Tab 20)</span> — Add marketing staff with salary OR hourly rate (rate x hours/week x 52 / 12). Add channel-tied expenditures (Digital Ads, Trade Shows, Content, PR, Influencer) toggled per-channel. <strong>CSV import/export</strong> for employees and expenses.
@@ -168,14 +221,17 @@ export function Guide() {
               <li className="pl-1 border-l-2 border-l-emerald-300">
                 <span className="font-medium text-emerald-700">Shipping Employees (Tab 21)</span> — Add warehouse/shipping staff with salary OR hourly rate. Optional per-pack production bonus (paid on every pack shipped). Add shipping materials (boxes, tape, labels) with per-pack costs. <strong>CSV import/export</strong> for employees and materials.
               </li>
+              <li className="pl-1 border-l-2 border-l-rose-300">
+                <span className="font-medium text-rose-700">Simulate (Tab 22)</span> — Test draft changes with sliders without changing your actual model. Review the differences, then choose <strong>Apply</strong> to keep them or close the panel to discard them.
+              </li>
             </ol>
-          </section>
+          </details>
 
-          <section>
-            <h3 className="font-semibold text-base mb-2 flex items-center gap-2 border-l-4 border-l-rose-300 pl-3">
+          <details id="guide-checks" className="scroll-mt-4 rounded-lg border bg-card p-3">
+            <summary className="cursor-pointer font-semibold text-base flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <ShieldCheck className="h-4 w-4 text-rose-500" />
-              Sanity Checks &amp; Validation
-            </h3>
+              Model Checks &amp; Validation
+            </summary>
             <p className="text-xs text-muted-foreground mb-3 pl-3">
               The Dashboard starts with an automated Sanity Checks panel (rose red card) that validates your model against industry benchmarks and business logic in real-time.
             </p>
@@ -190,32 +246,32 @@ export function Guide() {
               <li className="pl-1"><strong className="text-foreground">Overhead Ratio</strong> — Flags when overhead exceeds 25% of revenue.</li>
               <li className="pl-1"><strong className="text-foreground">Override Cost</strong> — Warns if override payments exceed 10% of total revenue.</li>
             </ul>
-          </section>
+          </details>
 
-          <section>
-            <h3 className="font-semibold text-base mb-2 flex items-center gap-2 border-l-4 border-l-slate-300 pl-3">
+          <details className="rounded-lg border bg-card p-3">
+            <summary className="cursor-pointer font-semibold text-base flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <ClipboardList className="h-4 w-4 text-slate-500" />
               Assumptions Audit Trail
-            </h3>
+            </summary>
             <p className="text-xs text-muted-foreground mb-3 pl-3">
               The Dashboard includes a complete Assumptions Audit Trail (slate gray card) — every assumption in your model listed by category (Product, Ingredients, Packaging, Channels, Shipping, Overhead, Tax, Volume, Cash Flow, Subscriptions, Campaigns). Each row shows the assumption name, its current value, and its business impact. Use this for due diligence, investor meetings, or when handing off a model to another team member.
             </p>
-          </section>
+          </details>
 
-          <section>
-            <h3 className="font-semibold text-base mb-2 flex items-center gap-2">
+          <details className="rounded-lg border bg-card p-3">
+            <summary className="cursor-pointer font-semibold text-base flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Sparkles className="h-4 w-4 text-primary" />
               Key Features
-            </h3>
+            </summary>
             <ul className="space-y-2 list-disc list-inside text-xs text-muted-foreground">
               <li className="pl-1">
                 <strong className="text-foreground">Undo/Redo</strong> — 50-step history. Use Ctrl+Z to undo, Ctrl+Y to redo. The undo/redo buttons are in the header toolbar next to the Simulate button. Never lose work from accidental changes.
               </li>
               <li className="pl-1">
-                <strong className="text-foreground">Auto-Save</strong> — Your session is automatically saved every 30 seconds to localStorage. If you close the browser and return, a recovery dialog appears asking if you want to restore your unsaved work.
+                <strong className="text-foreground">Auto-Save</strong> — Your session is automatically saved every 30 seconds in this browser. If you close the browser and return, a recovery dialog appears asking if you want to restore your unsaved work.
               </li>
               <li className="pl-1">
-                <strong className="text-foreground">Onboarding Wizard</strong> — First-time users see an 8-step guided tour. Click the <strong>?</strong> button in the header anytime to reopen it.
+                <strong className="text-foreground">Quick Tour</strong> — A 3-screen orientation for new users. Choose <strong>Tour</strong> in the header to reopen it, or select <strong>Tutorial</strong> for the 5-step essential workflow.
               </li>
               <li className="pl-1">
                 <strong className="text-foreground">Mobile Responsive</strong> — Tables automatically convert to card stacks on mobile devices. The app works on phones and tablets for use in warehouses or supplier meetings.
@@ -245,23 +301,23 @@ export function Guide() {
                 <strong className="text-foreground">Color-Coded Tool Cards</strong> — Every advanced feature is organized in a visually distinct card with a category color: Blue (Import), Amber (Pricing), Sky (Shipping), Emerald (Tax), Orange (Cash Flow), Violet (Power Tools), Rose (Validation), Slate (Audit).
               </li>
             </ul>
-          </section>
+          </details>
 
-          <section>
-            <h3 className="font-semibold text-base mb-2 flex items-center gap-2">
+          <details id="guide-tips" className="scroll-mt-4 rounded-lg border bg-card p-3">
+            <summary className="cursor-pointer font-semibold text-base flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Lightbulb className="h-4 w-4 text-primary" />
               Quick Tips
-            </h3>
+            </summary>
             <ul className="space-y-1.5 list-disc list-inside text-xs text-muted-foreground">
               <li className="pl-1">Hover over the <strong className="text-foreground">i</strong> icons next to labels for detailed tooltips on every input and metric.</li>
               <li className="pl-1">Use <strong className="text-foreground">mg</strong> toggle in the header to switch between milligram and ounce units.</li>
               <li className="pl-1"><strong className="text-foreground">Share</strong> button copies a URL with your full model encoded — anyone with the link sees your exact setup.</li>
-              <li className="pl-1">The <strong className="text-foreground">Save</strong> button in the header saves scenarios to your browser's localStorage (survives page refresh). Add notes to remember why you saved each scenario.</li>
+              <li className="pl-1">The <strong className="text-foreground">Save</strong> button in the header saves scenarios in this browser on this device (and they survive a page refresh). Add notes to remember why you saved each scenario.</li>
               <li className="pl-1">Red alert cards in Cash Flow warn you when ending balance drops below $5,000.</li>
               <li className="pl-1">MOQ Pricing Tiers (amber card) auto-select the right cost-per-mg based on your total order volume.</li>
               <li className="pl-1">Enable Retail Weight-Based Shipping (sky card) to replace retail flat-rate shipping with carrier-like pricing by package weight. Wholesale and distributor keep their separate flat rates.</li>
               <li className="pl-1">Add Sales Tax and Import Duty (emerald card) in the B2C Sales and B2B Sales tabs to model regulatory costs per channel.</li>
-              <li className="pl-1">The Simulate tab's shadow state lets you experiment safely — your real model is not changed until you click Apply.</li>
+              <li className="pl-1">The Simulate tab lets you test draft changes safely — your actual model is not changed until you click Apply.</li>
               <li className="pl-1">Use the Compare tab to evaluate strategic decisions by loading two scenarios side-by-side.</li>
               <li className="pl-1">Campaigns with high volume uplift (50%+) can produce positive net effects despite deep discounts.</li>
               <li className="pl-1">The Dashboard tab is your fastest way to check overall model health — Sanity Checks first, then 10 KPIs, then Audit Trail.</li>
@@ -273,7 +329,7 @@ export function Guide() {
               <li className="pl-1">Check the Sanity Checks panel (rose card) on the Dashboard first — it catches problems you might miss.</li>
               <li className="pl-1">The Assumptions Audit Trail (slate card) is perfect for due diligence and handoffs — it lists every assumption in your model.</li>
             </ul>
-          </section>
+          </details>
         </div>
       </DialogContent>
     </Dialog>
