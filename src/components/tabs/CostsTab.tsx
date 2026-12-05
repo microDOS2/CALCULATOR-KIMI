@@ -162,7 +162,7 @@ export function CostsTab({
                 <InfoTooltip text="Break-even analysis tells you the minimum number of packs you need to sell to cover all your costs. It divides your fixed costs by the contribution margin (profit per pack before fixed costs). Below this number, you lose money. Above it, you profit. A key metric for any product business." label="Break-Even" />
                 <FormulaTooltip
                   label="Break-Even Formula"
-                  formula={`Packs needed = Fixed Costs (${money(state.beIncludeOverhead ? result.ohTotal : 0)}) / Contribution Margin per Pack (GP before overhead)`}
+                  formula={`Packs needed = Fixed Costs (${money(state.beIncludeOverhead ? result.ohTotal : 0)}) / Contribution Margin per Pack (GP before overhead and after shipping)`}
                 >
                   <span className="ml-2 text-sm font-normal text-muted-foreground cursor-help">
                     (hover for formula)
@@ -182,8 +182,8 @@ export function CostsTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { title: "Retail", units: result.beUnitsR, rev: result.beRevR, contrib: result.retail.gp - result.shipPerPack },
-              { title: "Wholesale", units: result.beUnitsW, rev: result.beRevW, contrib: result.wholesale.gp },
-              { title: "Distributor", units: result.beUnitsD, rev: result.beRevD, contrib: result.distributor.gp },
+              { title: "Wholesale", units: result.beUnitsW, rev: result.beRevW, contrib: result.wholesale.gp - result.shippingPerPackW },
+              { title: "Distributor", units: result.beUnitsD, rev: result.beRevD, contrib: result.distributor.gp - result.shippingPerPackD },
               { title: "Blended", units: result.beUnitsB, rev: result.beRevB, contrib: result.bopp + result.ohPerPack },
             ].map((be) => (
               <FormulaTooltip
@@ -213,7 +213,7 @@ export function CostsTab({
                 <InfoTooltip text="Blended KPIs are weighted averages across all channels based on your Order Composition. They show your overall profitability per pack when you factor in the mix of retail, wholesale, and distributor sales. These numbers represent your true per-pack economics." label="Blended KPIs" />
               </CardTitle>
             </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">Weighted-average profitability across all channels, based on order mix.</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">Weighted-average profitability across all channels, based on monthly volume mix.</p>
           </div>
         </CardHeader>
         <CardContent>
@@ -228,7 +228,7 @@ export function CostsTab({
                 { label: "Gross Profit / Pack", value: money3(result.bgpp), formula: `Revenue − COGS = ${money3(result.brev)} − ${money3(result.cogsPerPack)} = ${money3(result.bgpp)}` },
                 { label: "Gross Margin", value: pct(result.bgmp), formula: `GP / Revenue = ${money3(result.bgpp)} / ${money3(result.brev)} = ${pct(result.bgmp)}` },
                 { label: "Overhead / Pack", value: money3(result.ohPerPack), formula: `Total Overhead / Monthly Volume = ${money(result.ohTotal)} / ${result.totalMonthlyVolume} = ${money3(result.ohPerPack)}` },
-                { label: "Operating Profit / Pack", value: money3(result.bopp), formula: `GP − Overhead = ${money3(result.bgpp)} − ${money3(result.ohPerPack)} = ${money3(result.bopp)}` },
+                { label: "Operating Profit / Pack", value: money3(result.bopp), formula: `GP − Overhead − Shipping = ${money3(result.bgpp)} − ${money3(result.ohPerPack)} − blended shipping = ${money3(result.bopp)}` },
                 { label: "Operating Margin", value: pct(result.bomp), formula: `OP / Revenue = ${money3(result.bopp)} / ${money3(result.brev)} = ${pct(result.bomp)}` },
               ].map((kpi) => (
                 <FormulaTooltip key={kpi.label} label={kpi.label} formula={kpi.formula}>

@@ -1,73 +1,60 @@
-# React + TypeScript + Vite
+# Channel Calculator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A client-side React calculator for multi-channel product pricing, profitability, commissions, subscriptions, campaigns, and cash-flow planning.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Requirements: Node.js 20 or later.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+The development server runs on port 3000.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Quality checks
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm test              # Unit and financial regression tests
+npm run test:coverage # Coverage report
+npm run lint          # ESLint
+npm run build         # TypeScript and production build
+npm run preview       # Serve the production build
 ```
+
+Financial regression tests use independently calculated expected values. When changing a formula, add a test that covers both its numerical result and its units (order quantity versus monthly volume).
+
+## Core model conventions
+
+- **Order quantity** models a particular order and its channel mix.
+- **Monthly volume** models recurring production, overhead allocation, dashboard profitability, and cash flow. It is not the order quantity.
+- Fixed overhead is divided across monthly packs in channels enabled for overhead.
+- Channel operating profit subtracts COGS, allocated overhead, and that channel's shipping cost.
+- Blended operating profit and break-even include weighted shipping.
+- Retail, wholesale, and distributor customer payment terms control their respective cash receipts. Zero-day terms are collected in month one; other terms use whole-month delays.
+- COGS cash timing uses inventory lead time plus supplier payment terms.
+- Hourly payroll is converted to monthly cost as `hourly rate × hours/week × 52 / 12`.
+- Each subscription plan retains its own subscribers, price, growth, and churn in cash-flow projections.
+- Override **gross** basis uses channel revenue. **Net** basis deducts COGS, not overhead or shipping.
+- The weight-based shipping table applies to **retail only**. Wholesale and distributor retain separate flat per-pack rates.
+
+## State, scenarios, and sharing
+
+The application has no backend. Scenarios and autosaves are stored in the current browser's local storage.
+
+The URL hash contains the calculator state so a copied link can reproduce the model. Current links use JSONCrush and LZ-String compression and omit unchanged default templates. Existing `c~` and legacy links remain readable. Very large scenarios can still exceed practical URL limits; the application warns when it cannot safely update a share URL.
+
+**Share links contain business assumptions such as costs, prices, salaries, and commissions. Compression is not encryption. Share them only with intended recipients.** URL fragments are stored in browser history and anyone with the link can decode them.
+
+## Main source map
+
+- `src/lib/calculator.ts` — authoritative financial calculations
+- `src/hooks/useCalculator.ts` — state, migration, URL persistence, scenarios, and updates
+- `src/lib/audit.ts` — change detection and audit entries
+- `src/components/tabs/` — calculator workflows and presentations
+- `src/lib/__tests__/` — independent financial regression tests
+
+## Technology
+
+React, TypeScript, Vite, Tailwind CSS, Radix UI/shadcn components, Recharts, and Vitest.

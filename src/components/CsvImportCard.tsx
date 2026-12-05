@@ -26,7 +26,7 @@ export interface CsvImportCardProps {
 function parseCSVText(csvText: string): { headers: string[]; rows: Record<string, string>[] } {
   const lines = csvText.trim().split(/\r?\n/);
   if (lines.length < 2) return { headers: [], rows: [] };
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/"/g, ""));
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ""));
   const rows = lines.slice(1).map((line) => {
     const cells: string[] = [];
     let cell = "";
@@ -34,7 +34,13 @@ function parseCSVText(csvText: string): { headers: string[]; rows: Record<string
     for (let i = 0; i < line.length; i++) {
       const ch = line[i];
       if (ch === '"') {
-        inQuotes = !inQuotes;
+        // Check for escaped quote ("") inside quoted field
+        if (inQuotes && line[i + 1] === '"') {
+          cell += '"';
+          i++; // skip the next quote
+        } else {
+          inQuotes = !inQuotes;
+        }
       } else if (ch === ',' && !inQuotes) {
         cells.push(cell.trim());
         cell = "";

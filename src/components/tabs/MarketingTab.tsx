@@ -356,7 +356,7 @@ export function MarketingTab({
                   const validCategories = ["Digital Ads", "Trade Shows", "Content", "PR", "Influencer", "Custom"] as const;
                   const newExpenses: MarketingExpense[] = rows.map((r) => ({
                     id: uid(),
-                    category: validCategories.includes(r.category as any) ? (r.category as typeof validCategories[number]) : "Custom",
+                    category: (validCategories as readonly string[]).includes(r.category) ? (r.category as typeof validCategories[number]) : "Custom",
                     name: r.name || "Imported Expense",
                     amount: parseFloat(r.amount) || 0,
                     channels: {

@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { Users, Percent, MousePointer, TrendingUp, DollarSign, ShoppingCart, Clock, Wallet, BarChart3 } from "lucide-react";
-import type { CalculatorState, CalculationResult, AffiliateTier } from "@/types/calculator";
+import type { CalculatorState, CalculationResult, AffiliateTier, AffiliateState } from "@/types/calculator";
 import { money3 } from "@/lib/calculator";
 
 interface AffiliatesTabProps {
@@ -104,7 +104,7 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   </Label>
                   <Select
                     value={tier?.initialType || "percentage"}
-                    onValueChange={(v) => tier && updateTier(tier.id, { initialType: v as any })}
+                    onValueChange={(v) => tier && updateTier(tier.id, { initialType: v as AffiliateTier['initialType'] })}
                   >
                     <SelectTrigger className="h-8">
                       <SelectValue />
@@ -136,7 +136,7 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   </Label>
                   <Select
                     value={tier?.initialBasis || "product_only"}
-                    onValueChange={(v) => tier && updateTier(tier.id, { initialBasis: v as any })}
+                    onValueChange={(v) => tier && updateTier(tier.id, { initialBasis: v as AffiliateTier['initialBasis'] })}
                   >
                     <SelectTrigger className="h-8">
                       <SelectValue />
@@ -160,7 +160,7 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   </Label>
                   <Select
                     value={af.attributionModel}
-                    onValueChange={(v) => updateState({ affiliate: { ...af, attributionModel: v as any } })}
+                    onValueChange={(v) => updateState({ affiliate: { ...af, attributionModel: v as AffiliateState['attributionModel'] } })}
                   >
                     <SelectTrigger className="h-8">
                       <SelectValue />

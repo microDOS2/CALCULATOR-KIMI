@@ -111,9 +111,9 @@ function buildAuditRows(state: CalculatorState, result: CalculationResult): Audi
   if (state.useShippingRateTable) {
     rows.push({
       category: "Shipping",
-      assumption: "Weight-Based Shipping",
+      assumption: "Retail Weight-Based Shipping",
       value: `${state.shippingRateBrackets.length} brackets`,
-      impact: `Rate varies by total package weight`,
+      impact: `Retail rate varies by package weight; wholesale/distributor use flat rates`,
     });
   } else {
     rows.push({

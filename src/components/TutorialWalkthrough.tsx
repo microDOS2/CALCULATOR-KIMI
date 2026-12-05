@@ -10,6 +10,26 @@ import {
 } from "lucide-react";
 
 const TUTORIAL_KEY = "channel_calc_tutorial_seen_v1";
+const FLOW_KEY = "channel_calc_onboarding_flow_v1";
+const FLOW_EVENT = "channel-calc-onboarding-flow";
+
+type FlowStage = "none" | "wizard" | "tutorial" | "done";
+
+const getFlowStage = (): FlowStage => {
+  try {
+    return (localStorage.getItem(FLOW_KEY) as FlowStage) || "none";
+  } catch {
+    return "none";
+  }
+};
+
+const setFlowStage = (stage: FlowStage) => {
+  try {
+    localStorage.setItem(FLOW_KEY, stage);
+  } catch {
+    // ignore
+  }
+};
 
 interface TutorialStep {
   icon: React.ElementType;
@@ -26,16 +46,16 @@ const steps: TutorialStep[] = [
       <div className="space-y-3">
         <p>
           This calculator models your product's profitability across multiple sales channels.
-          <strong> Everything starts as a blank slate.</strong> You must consciously choose which channels to include,
-          what your costs are, and how your business operates.
+          <strong> Channels start off by design.</strong> You consciously choose which channels to include
+          and how your business operates. A sample product and example overhead are pre-filled so you can explore immediately.
         </p>
         <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
           <p className="text-sm text-amber-800 font-medium flex items-center gap-1.5">
             <Lightbulb className="h-4 w-4" /> Core Principle
           </p>
           <p className="text-xs text-amber-700 mt-1">
-            No channel is pre-selected. No cost is assumed. No subscription is active by default.
-            Every assumption is yours to make. This prevents hidden defaults from skewing your analysis.
+            No channel or subscription is active by default. Review every sample cost and assumption before using the results.
+            This prevents hidden defaults from skewing your analysis.
           </p>
         </div>
       </div>
@@ -258,17 +278,58 @@ export function TutorialWalkthrough() {
   const [dontShow, setDontShow] = useState(false);
 
   useEffect(() => {
-    const seen = localStorage.getItem(TUTORIAL_KEY);
-    if (!seen) {
-      const timer = setTimeout(() => setOpen(true), 1000);
-      return () => clearTimeout(timer);
-    }
+    let timer: number | undefined;
+
+    const clearScheduledOpen = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = undefined;
+    };
+
+    const scheduleOpen = () => {
+      clearScheduledOpen();
+      timer = window.setTimeout(() => {
+        try {
+          const seen = localStorage.getItem(TUTORIAL_KEY);
+          const flow = getFlowStage();
+          if (!seen && flow === "wizard") {
+            setFlowStage("tutorial");
+            setOpen(true);
+          }
+        } catch {
+          // The tutorial remains available from its header button.
+        }
+      }, 800);
+    };
+
+    const handleFlowChange = (event: Event) => {
+      const stage = (event as CustomEvent<FlowStage>).detail;
+      if (stage === "none") {
+        clearScheduledOpen();
+        setOpen(false);
+      } else if (stage === "wizard") {
+        scheduleOpen();
+      } else if (stage === "tutorial") {
+        clearScheduledOpen();
+      }
+    };
+
+    scheduleOpen();
+    window.addEventListener(FLOW_EVENT, handleFlowChange);
+    return () => {
+      clearScheduledOpen();
+      window.removeEventListener(FLOW_EVENT, handleFlowChange);
+    };
   }, []);
 
   const handleClose = () => {
     if (dontShow) {
-      localStorage.setItem(TUTORIAL_KEY, "true");
+      try {
+        localStorage.setItem(TUTORIAL_KEY, "true");
+      } catch {
+        // Closing the current tutorial does not require persistent storage.
+      }
     }
+    setFlowStage("done");
     setOpen(false);
   };
 
@@ -276,7 +337,7 @@ export function TutorialWalkthrough() {
   const CurrentIcon = current.icon;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
@@ -339,7 +400,13 @@ export function TutorialButton() {
 
   const handleOpen = () => {
     setStep(0);
+    setFlowStage("tutorial");
     setOpen(true);
+  };
+
+  const handleButtonClose = () => {
+    setFlowStage("done");
+    setOpen(false);
   };
 
   const current = steps[step];
@@ -356,7 +423,7 @@ export function TutorialButton() {
         <GraduationCap className="h-4 w-4" /> Tutorial
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(v) => { if (!v) handleButtonClose(); }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <div className="flex items-center gap-2 mb-1">
@@ -396,7 +463,7 @@ export function TutorialButton() {
                 Next <ArrowRight className="h-3.5 w-3.5 ml-1" />
               </Button>
             ) : (
-              <Button size="sm" onClick={() => setOpen(false)}>
+              <Button size="sm" onClick={handleButtonClose}>
                 <CheckCircle className="h-3.5 w-3.5 mr-1" /> Done
               </Button>
             )}

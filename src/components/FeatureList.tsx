@@ -98,7 +98,7 @@ const features: FeatureSection[] = [
       { text: "Retail Price Configuration — Set direct-to-consumer selling price" },
       { text: "Per-Channel Shipping — Retail shipping cost ($/pack), defaults to $2.50 with cost-per-pack tooltip" },
       { text: "Flat Shipping Rate Per Channel — Fixed cost per pack per channel (not inherited across channels)" },
-      { text: "Weight-Based Shipping Rates — Carrier-like pricing with editable weight brackets" },
+      { text: "Retail Weight-Based Shipping Rates — Carrier-like retail pricing with editable weight brackets; W/D remain flat-rate" },
       { text: "Retail Sales Tax — Configurable sales tax rate with customer-facing price display" },
       { text: "Affiliate Program — B2C referral channel; only active when Retail is enabled" },
       { text: "Commission Types — Percentage, flat per pack, or flat per order; product-only or total basis" },

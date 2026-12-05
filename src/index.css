@@ -89,3 +89,20 @@
 .tabs-content {
   width: 100%;
 }
+
+/* Larger interaction targets on touch devices without expanding desktop layouts. */
+@media (pointer: coarse) {
+  button,
+  [role="button"],
+  [role="tab"],
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+  }
+
+  button[aria-label],
+  button:has(> svg:only-child) {
+    min-width: 44px;
+  }
+}

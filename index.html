@@ -3,22 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <meta name="description" content="Multi-channel pricing, profitability, and cash-flow planning" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>Channel Calculator</title>
     <script>
-      window.onerror = function(msg, url, line, col, err) {
+      function showRuntimeError(message) {
         var div = document.getElementById('error-log');
         if (div) {
           div.style.display = 'block';
-          div.innerHTML += '<p><b>Error:</b> ' + msg + '<br>at ' + url + ':' + line + '</p>';
+          var p = document.createElement('p');
+          p.textContent = message;
+          div.appendChild(p);
         }
+      }
+      window.onerror = function(msg, url, line, col, err) {
+        showRuntimeError('Error: ' + msg + ' at ' + url + ':' + line);
         console.error('Caught error:', msg, url, line, col, err);
       };
       window.addEventListener('unhandledrejection', function(e) {
-        var div = document.getElementById('error-log');
-        if (div) {
-          div.style.display = 'block';
-          div.innerHTML += '<p><b>Promise Error:</b> ' + e.reason + '</p>';
-        }
+        showRuntimeError('Promise Error: ' + String(e.reason));
         console.error('Unhandled rejection:', e.reason);
       });
     </script>

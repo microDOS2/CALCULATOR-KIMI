@@ -30,13 +30,8 @@ interface CommissionsTabProps {
   onUpdatePresident: (patch: Partial<CommissionState["president"]>) => void;
 }
 
-export function CommissionsTab(props: CommissionsTabProps) {
-  const { commissions, result, onAddVP, onRemoveVP, onUpdateVP, onAddRSM, onRemoveRSM, onUpdateRSM,
-    onAddSP, onRemoveSP, onUpdateSP, onAddBonus, onUpdateBonus, onRemoveBonus, onUpdatePresident } = props;
-  const { president, vps, rsms, sps } = commissions;
-  const comm = result.commissionResults;
-
-  const ChannelChecks = ({ chW, chD, onChange }: { chW: boolean; chD: boolean; onChange: (p: { chW?: boolean; chD?: boolean }) => void }) => (
+function ChannelChecks({ chW, chD, onChange }: { chW: boolean; chD: boolean; onChange: (p: { chW?: boolean; chD?: boolean }) => void }) {
+  return (
     <div className="flex items-center gap-3 flex-wrap">
       <Label className="flex items-center gap-1 text-xs cursor-pointer">
         <Checkbox checked={chW} onCheckedChange={(v) => onChange({ chW: !!v })} /> Wholesale
@@ -46,6 +41,13 @@ export function CommissionsTab(props: CommissionsTabProps) {
       </Label>
     </div>
   );
+}
+
+export function CommissionsTab(props: CommissionsTabProps) {
+  const { commissions, result, onAddVP, onRemoveVP, onUpdateVP, onAddRSM, onRemoveRSM, onUpdateRSM,
+    onAddSP, onRemoveSP, onUpdateSP, onAddBonus, onUpdateBonus, onRemoveBonus, onUpdatePresident } = props;
+  const { president, vps, rsms, sps } = commissions;
+  const comm = result.commissionResults;
 
   return (
     <div className="space-y-6">
