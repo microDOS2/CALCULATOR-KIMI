@@ -31,13 +31,14 @@ interface HeaderProps {
   unitSystem: 'mg' | 'oz';
   onToggleUnitSystem: () => void;
   onSimulateClick: () => void;
+  onOpenTab: (tab: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
 }
 
-export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, unitSystem, onToggleUnitSystem, onSimulateClick, onUndo, onRedo, canUndo, canRedo }: HeaderProps) {
+export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, unitSystem, onToggleUnitSystem, onSimulateClick, onOpenTab, onUndo, onRedo, canUndo, canRedo }: HeaderProps) {
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
@@ -110,15 +111,15 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 flex-1 justify-end min-w-0">
           <div className="hidden sm:flex items-center gap-1 shrink-0">
-            <TutorialButton />
-            <FeatureList />
-            <Guide />
-            <OnboardingWizard />
+            <TutorialButton onOpenTab={onOpenTab} />
+            <FeatureList onOpenTab={onOpenTab} />
+            <Guide onOpenTab={onOpenTab} />
+            <OnboardingWizard onOpenTab={onOpenTab} />
           </div>
-          <Button size="sm" onClick={onSimulateClick} className="shrink-0 h-8 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 hover:border-amber-400 font-medium shadow-sm">
+          <Button size="sm" onClick={onSimulateClick} className="hidden sm:inline-flex shrink-0 h-8 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 hover:border-amber-400 font-medium shadow-sm">
             <TrendingUp className="h-4 w-4 mr-1 text-amber-600" /> <span className="hidden sm:inline">Simulate</span>
           </Button>
-          <div className="flex items-center gap-0.5 shrink-0">
+          <div className="hidden sm:flex items-center gap-0.5 shrink-0">
             <Button size="sm" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)" className="h-8 w-8 p-0 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 disabled:opacity-40 shadow-sm">
               <Undo className="h-4 w-4 text-slate-500" />
             </Button>
@@ -203,10 +204,27 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
                 Help &amp; guidance
               </h2>
               <div className="grid grid-cols-2 gap-2">
-                <TutorialButton />
-                <FeatureList showLabel />
-                <Guide />
-                <OnboardingWizard showLabel />
+                <TutorialButton onOpenTab={onOpenTab} />
+                <FeatureList showLabel onOpenTab={onOpenTab} />
+                <Guide onOpenTab={onOpenTab} />
+                <OnboardingWizard showLabel onOpenTab={onOpenTab} />
+              </div>
+            </section>
+
+            <section aria-labelledby="mobile-actions-heading" className="space-y-2">
+              <h2 id="mobile-actions-heading" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Model actions
+              </h2>
+              <div className="grid grid-cols-3 gap-2">
+                <Button variant="outline" onClick={() => { setMobileToolsOpen(false); onSimulateClick(); }}>
+                  <TrendingUp className="h-4 w-4 text-amber-600" /> Simulate
+                </Button>
+                <Button variant="outline" onClick={onUndo} disabled={!canUndo}>
+                  <Undo className="h-4 w-4" /> Undo
+                </Button>
+                <Button variant="outline" onClick={onRedo} disabled={!canRedo}>
+                  <Redo className="h-4 w-4" /> Redo
+                </Button>
               </div>
             </section>
 
