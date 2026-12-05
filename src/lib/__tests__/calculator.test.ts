@@ -263,9 +263,9 @@ describe('Fix 6: multi-plan subscription cash flow tracks each plan independentl
     // Plan2 month 1: 50 subs * 100 = 5000
     expect(r.cashFlow.months[0].subscriptionRevenue).toBeCloseTo(10000, 0)
 
-    // Plan1 month 2: starting = 100 + 10 - 5 = 105 => 5250
-    // Plan2 month 2: starting = 50 + 3 - 1 = 52 => 5200
-    expect(r.cashFlow.months[1].subscriptionRevenue).toBeCloseTo(10450, 0)
+    // Plan1 month 2: 100 * 1.10 - 100 * 0.05 = 105 => 5250
+    // Plan2 month 2: 50 * 1.05 - 50 * 0.02 = 51.5 => 5150
+    expect(r.cashFlow.months[1].subscriptionRevenue).toBeCloseTo(10400, 0)
 
     // Cash flow subscription revenue should match subscriptionSummary
     for (let m = 0; m < 12; m++) {
@@ -528,14 +528,14 @@ describe('Issue 1: calculateCampaignImpact uses channel-specific monthly packs',
     })
     const r = calculate(state)
     // monthlyPacksR = 500, monthlyPacksW = 300, monthlyPacksD = 200
-    // Retail normal weekly = 500 / 4.33
+    // Retail normal weekly = 500 / (52/12)
     // volumeMultiplier = 1.1
-    // campaignWeeklyVolume = (500/4.33) * 1.1
+    // campaignWeeklyVolume = (500/(52/12)) * 1.1
     // discountedPrice = 100 * 0.8 = 80
-    // normalRev = (500/4.33) * 100 * 4
-    // campaignRev = (500/4.33) * 1.1 * 80 * 4
-    // revenueAtRisk = normalRev - campaignRev = (500/4.33)*4*(100 - 88) = (500/4.33)*4*12
-    const normalWeekly = 500 / 4.33
+    // normalRev = (500/(52/12)) * 100 * 4
+    // campaignRev = (500/(52/12)) * 1.1 * 80 * 4
+    // revenueAtRisk = normalRev - campaignRev = (500/(52/12))*4*(100 - 88)
+    const normalWeekly = 500 / (52 / 12)
     const expectedRevenueAtRisk = normalWeekly * 4 * (100 - 100 * 0.8 * 1.1)
     expect(r.campaignImpact.totalRevenueAtRisk).toBeCloseTo(expectedRevenueAtRisk, 0)
     expect(r.campaignImpact.affectedChannels).toContain('Retail')
@@ -556,7 +556,7 @@ describe('Issue 1: calculateCampaignImpact uses channel-specific monthly packs',
     })
     const r = calculate(state)
     // Should use W=300 monthly packs, not total 1000
-    const normalWeekly = 300 / 4.33
+    const normalWeekly = 300 / (52 / 12)
     const discountedPrice = 100 * 0.8 * 0.85 // 68
     const expectedRevenueAtRisk = normalWeekly * 2 * (80 - discountedPrice * 1.05)
     expect(r.campaignImpact.totalRevenueAtRisk).toBeCloseTo(expectedRevenueAtRisk, 0)
@@ -828,8 +828,8 @@ describe('Issue 7: subscription cash flow reuses authoritative projection', () =
     expect(r.cashFlow.months[0].subscriptionRevenue).toBeCloseTo(10000, 0)
     // Month 2: 100 + 10 - 5 = 105 subs * $100 = $10500
     expect(r.cashFlow.months[1].subscriptionRevenue).toBeCloseTo(10500, 0)
-    // Month 3: 105 + 11 - 5 = 111 subs * $100 = $11100
-    expect(r.cashFlow.months[2].subscriptionRevenue).toBeCloseTo(11100, 0)
+    // Month 3: 105 * 1.10 - 105 * 0.05 = 110.25 subs * $100 = $11025
+    expect(r.cashFlow.months[2].subscriptionRevenue).toBeCloseTo(11025, 0)
   })
 })
 
@@ -865,5 +865,299 @@ describe('Issue 8: getSkuMonthlyVolume returns 0 for missing entries', () => {
     const r = calculate(state)
     // totalMonthlyVolume should be 1000 (sku1) + 0 (sku2 missing) = 1000
     expect(r.totalMonthlyVolume).toBe(1000)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// NEW REGRESSION TESTS for the 7 financial-core fixes
+// ═══════════════════════════════════════════════════════════════════════════════
+
+describe('Fix 1: subscription COGS included in cash-flow outflow with same delay', () => {
+  it('adds subscription monthlyCOGS to cogsPaid after the same delay', () => {
+    const plan: SubscriptionPlan = {
+      id: 'plan1', name: 'Basic', monthlyPrice: 100,
+      items: [{ skuId: 'sku1', skuName: 'Test', packsPerMonth: 1 }],
+      startingSubscribers: 100, monthlyGrowthRate: 0, monthlyChurnRate: 0,
+      included: true, cac: 20,
+    }
+    const state = makeState({
+      subscriptionPlans: [plan],
+      inventoryLeadTimeDays: 15,
+      ingredients: [{ ...baseIng, supplierPaymentDays: 45 }],
+    })
+    const r = calculate(state)
+    // delay = ceil((15 + 45) / 30) = 2
+    // month 1, 2: no COGS; month 3+: COGS paid (product + subscription)
+    const expectedProductCogs = RAW_COGS_PER_PACK * 1000 // monthly volume
+    const expectedSubCogs = RAW_COGS_PER_PACK * 100 // 100 subs * 1 pack/sub
+    expect(r.cashFlow.months[0].cogsPaid).toBe(0)
+    expect(r.cashFlow.months[1].cogsPaid).toBe(0)
+    expect(r.cashFlow.months[2].cogsPaid).toBeCloseTo(expectedProductCogs + expectedSubCogs, 0)
+  })
+
+  it('default Basic Monthly shows $4999 revenue and ~$6739.70 monthly subscription COGS when included', () => {
+    // Replicate default app SKU/ingredient/packaging setup
+    const sku: SKU = {
+      id: 'sku1', name: 'SKU-A', unitsPerPack: 10, retailPrice: 199.99,
+      mixR: 100, mixW: 0, mixD: 0,
+      packaging: [
+        { id: 'p1', name: 'Primary Container', costPerUnit: 1.75, unitsPerLayer: 1, weightPerUnit: 5, included: true },
+        { id: 'p2', name: 'Inner Packaging', costPerUnit: 0.5, unitsPerLayer: 1, weightPerUnit: 2, included: true },
+        { id: 'p3', name: 'Outer Box', costPerUnit: 1.5, unitsPerLayer: 1, weightPerUnit: 15, included: true },
+        { id: 'p4', name: 'Display Packaging', costPerUnit: 0, unitsPerLayer: 1, weightPerUnit: 0, included: false },
+        { id: 'p5', name: 'Shipping Box', costPerUnit: 1.5, unitsPerLayer: 1, weightPerUnit: 50, included: true },
+      ],
+    }
+    const ings: Ingredient[] = [
+      { id: 'ing1', name: 'Ingredient 1', mgPerUnit: 2, costPerMg: 0.7, supplierPaymentDays: 30, moqTiers: [] },
+      { id: 'ing2', name: 'Ingredient 2', mgPerUnit: 800, costPerMg: 0.000075, supplierPaymentDays: 30, moqTiers: [] },
+      { id: 'ing3', name: 'Ingredient 3', mgPerUnit: 198, costPerMg: 0.00015, supplierPaymentDays: 30, moqTiers: [] },
+    ]
+    const plan: SubscriptionPlan = {
+      id: 'plan1', name: 'Basic Monthly', monthlyPrice: 49.99,
+      items: [{ skuId: 'sku1', skuName: 'SKU-A', packsPerMonth: 1 }],
+      startingSubscribers: 100, monthlyGrowthRate: 5, monthlyChurnRate: 3,
+      included: true, cac: 25,
+    }
+    const state = makeState({
+      skus: [sku],
+      ingredients: ings,
+      subscriptionPlans: [plan],
+      order: [{ skuId: 'sku1', qty: 1 }],
+      monthlyVolumes: [{ skuId: 'sku1', qty: 1000 }],
+    })
+    const r = calculate(state)
+    // Month 1: 100 subs * $49.99 = $4999 revenue
+    expect(r.subscriptionSummary.plans[0].months[0].monthlyRevenue).toBeCloseTo(4999, 2)
+    // COGS per pack = ingredient + packaging
+    // ing = (2*0.7 + 800*0.000075 + 198*0.00015) * 10 = (1.4 + 0.06 + 0.0297) * 10 = 14.897
+    // pkg = (1.75 + 0.5 + 1.5 + 1.5) * 10 = 52.5
+    // total = 67.397 per pack * 100 subs = 6739.70
+    expect(r.subscriptionSummary.plans[0].months[0].monthlyCOGS).toBeCloseTo(6739.70, 2)
+  })
+})
+
+describe('Fix 2: cashBreakevenMonth is first month of final positive run through month 12', () => {
+  it('returns month 1 when all 12 months end positive', () => {
+    const state = makeState({
+      startingCashBalance: 100000,
+      customerPaymentTerms: { retailDays: 0, wholesaleDays: 0, distributorDays: 0 },
+      inventoryLeadTimeDays: 0,
+      overhead: [],
+      includeShip: false,
+      monthlyVolumes: [{ skuId: 'sku1', qty: 1000 }],
+    })
+    const r = calculate(state)
+    expect(r.cashFlow.months.every(m => m.endingBalance > 0)).toBe(true)
+    expect(r.cashFlow.cashBreakevenMonth).toBe(1)
+  })
+
+  it('returns the start of the final positive suffix', () => {
+    const state = makeState({
+      startingCashBalance: 100000,
+      customerPaymentTerms: { retailDays: 30, wholesaleDays: 30, distributorDays: 30 },
+      inventoryLeadTimeDays: 0,
+      overhead: [],
+      includeShip: false,
+      monthlyVolumes: [{ skuId: 'sku1', qty: 1000 }],
+      capitalExpenditures: [{ id: 'c1', name: 'Big', amount: 160000, month: 1 }],
+    })
+    const r = calculate(state)
+    // Month 1: 100000 - 160000 = -60000 (revenue delayed 30d = 1m, no COGS yet)
+    // Month 2: -60000 + 88400 - 20000 = 8400 (revenue + COGS now paid)
+    // Months 2-12 positive, so breakeven = 2
+    expect(r.cashFlow.months[0].endingBalance).toBeLessThan(0)
+    expect(r.cashFlow.months[1].endingBalance).toBeGreaterThan(0)
+    expect(r.cashFlow.cashBreakevenMonth).toBe(2)
+  })
+
+  it('returns null when month 12 ending balance is not positive', () => {
+    const state = makeState({
+      startingCashBalance: 1000,
+      customerPaymentTerms: { retailDays: 60, wholesaleDays: 60, distributorDays: 60 },
+      inventoryLeadTimeDays: 0,
+      overhead: [{ id: 'oh1', name: 'Big', cost: 5000 }],
+      monthlyVolumes: [{ skuId: 'sku1', qty: 0 }],
+      includeR: false, includeW: false, includeD: false,
+    })
+    const r = calculate(state)
+    expect(r.cashFlow.months[11].endingBalance).toBeLessThanOrEqual(0)
+    expect(r.cashFlow.cashBreakevenMonth).toBeNull()
+  })
+
+
+})
+
+describe('Fix 3: money3 preserves small nonzero values', () => {
+  it('does not round 0.0001 to $0', () => {
+    expect(money3(0.0001)).toBe('$0.0001')
+  })
+
+  it('does not round 0.000075 to $0', () => {
+    expect(money3(0.000075)).toBe('$0.000075')
+  })
+
+  it('still trims trailing zeros for normal values', () => {
+    expect(money3(12.340)).toBe('$12.34')
+    expect(money3(12.300)).toBe('$12.3')
+    expect(money3(12.000)).toBe('$12')
+  })
+
+  it('preserves negative signs for small values', () => {
+    expect(money3(-0.0001)).toBe('-$0.0001')
+  })
+
+  it('formats larger small values with 3-decimal precision', () => {
+    expect(money3(0.001)).toBe('$0.001')
+    expect(money3(0.0005)).toBe('$0.001')
+  })
+})
+
+describe('Fix 4: subscription projections retain fractional subscribers', () => {
+  it('avoids permanent zero growth for small subscriber bases', () => {
+    const plan: SubscriptionPlan = {
+      id: 'plan1', name: 'Micro', monthlyPrice: 10,
+      items: [{ skuId: 'sku1', skuName: 'Test', packsPerMonth: 1 }],
+      startingSubscribers: 1, monthlyGrowthRate: 10, monthlyChurnRate: 5,
+      included: true, cac: 5,
+    }
+    const state = makeState({ subscriptionPlans: [plan] })
+    const r = calculate(state)
+    // With fractional: month 1 ending: 1*1.10 - 1*0.05 = 1.05, month 2 ending: 1.05*1.10 - 1.05*0.05 = 1.1025
+    // With Math.round: month 1: 1, month 2: 1 + 0 - 0 = 1 (stuck forever)
+    expect(r.subscriptionSummary.plans[0].months[0].endingSubscribers).toBeCloseTo(1.05, 4)
+    expect(r.subscriptionSummary.plans[0].months[1].endingSubscribers).toBeCloseTo(1.1025, 4)
+  })
+
+  it('multi-plan growth/churn behavior is preserved with fractions', () => {
+    const plans: SubscriptionPlan[] = [
+      {
+        id: 'plan1', name: 'Basic', monthlyPrice: 50,
+        items: [{ skuId: 'sku1', skuName: 'Test', packsPerMonth: 1 }],
+        startingSubscribers: 100, monthlyGrowthRate: 10, monthlyChurnRate: 5,
+        included: true, cac: 10,
+      },
+      {
+        id: 'plan2', name: 'Pro', monthlyPrice: 100,
+        items: [{ skuId: 'sku1', skuName: 'Test', packsPerMonth: 2 }],
+        startingSubscribers: 50, monthlyGrowthRate: 5, monthlyChurnRate: 2,
+        included: true, cac: 20,
+      },
+    ]
+    const state = makeState({ subscriptionPlans: plans })
+    const r = calculate(state)
+
+    // Plan1 month 1 ending: 100 * 1.10 - 100 * 0.05 = 105
+    expect(r.subscriptionSummary.plans[0].months[0].endingSubscribers).toBeCloseTo(105, 4)
+    // Plan2 month 1 ending: 50 * 1.05 - 50 * 0.02 = 51.5
+    expect(r.subscriptionSummary.plans[1].months[0].endingSubscribers).toBeCloseTo(51.5, 4)
+    // Combined month 2 revenue (starting subs = month 1 ending): 105*50 + 51.5*100 = 5250 + 5150 = 10400
+    expect(r.cashFlow.months[1].subscriptionRevenue).toBeCloseTo(10400, 4)
+  })
+})
+
+describe('Fix 5: shipping materials cash outflow independent of employee toggle', () => {
+  it('includes shipping materials even when shippingEmployeesEnabled is false', () => {
+    const state = makeState({
+      shippingEmployeesEnabled: false,
+      shippingMaterials: [{ id: 'm1', name: 'Boxes', costPerPack: 0.5 }],
+      monthlyVolumes: [{ skuId: 'sku1', qty: 1000 }],
+    })
+    const r = calculate(state)
+    expect(r.cashFlow.months[0].shippingMaterialsTotal).toBeCloseTo(0.5 * 1000, 4)
+  })
+
+  it('still respects toggle for shipping salaries and bonuses', () => {
+    const emp: ShippingEmployee = {
+      id: 's1', name: 'Ship', title: 'Shipper', isHourly: false, salary: 2000,
+      hourlyRate: 0, hoursPerWeek: 0, perItemBonus: 0, perItemBonusEnabled: false,
+    }
+    const state = makeState({
+      shippingEmployeesEnabled: false,
+      shippingEmployees: [emp],
+      shippingMaterials: [{ id: 'm1', name: 'Boxes', costPerPack: 0.5 }],
+    })
+    const r = calculate(state)
+    expect(r.cashFlow.months[0].shippingSalaryTotal).toBe(0)
+    expect(r.cashFlow.months[0].shippingBonusTotal).toBe(0)
+    expect(r.cashFlow.months[0].shippingMaterialsTotal).toBeGreaterThan(0)
+  })
+})
+
+describe('Fix 6: month/week conversion uses exact 52/12', () => {
+  it('campaign impact weekly volume uses 52/12', () => {
+    const state = makeState({
+      monthlyVolumes: [{ skuId: 'sku1', qty: 1000 }],
+      campaigns: [
+        {
+          id: 'c1', name: 'Sale', discountPercent: 10, durationWeeks: 4,
+          affectedChannels: { retail: true, wholesale: false, distributor: false },
+          expectedVolumeUplift: 0,
+        },
+      ],
+    })
+    const r = calculate(state)
+    // With no uplift, revenueAtRisk = normalRev - campaignRev
+    // normalRev = (1000*0.5)/(52/12) * 100 * 4
+    // campaignRev = same (no uplift) * 90 * 4
+    // revenueAtRisk = (1000*0.5)/(52/12) * 4 * (100 - 90)
+    const weeksPerMonth = 52 / 12
+    const normalWeekly = 500 / weeksPerMonth
+    const expected = normalWeekly * 4 * (100 - 90)
+    expect(r.campaignImpact.totalRevenueAtRisk).toBeCloseTo(expected, 4)
+  })
+
+  it('weekly cash flow interpolation uses 52/12', () => {
+    const state = makeState({
+      customerPaymentTerms: { retailDays: 0, wholesaleDays: 0, distributorDays: 0 },
+      inventoryLeadTimeDays: 0,
+      overhead: [],
+      includeShip: false,
+    })
+    const r = calculate(state)
+    expect(r.cashFlow.weekly).toBeDefined()
+    const weekly = r.cashFlow.weekly!
+    const weeksPerMonth = 52 / 12
+    // Week 1 should map to month 1
+    expect(weekly[0].cashIn).toBeCloseTo(r.cashFlow.months[0].cashIn / weeksPerMonth, 4)
+    // Week 5 should map to month 2 (since week 5 is in the second month block)
+    expect(weekly[4].cashIn).toBeCloseTo(r.cashFlow.months[1].cashIn / weeksPerMonth, 4)
+  })
+})
+
+describe('Fix 7: zero monthly volume shows 0 per-pack overhead', () => {
+  it('ohPerPack is 0 when included monthly volume is 0', () => {
+    const state = makeState({
+      monthlyVolumes: [{ skuId: 'sku1', qty: 0 }],
+      ohR: true, ohW: true, ohD: true,
+    })
+    const r = calculate(state)
+    expect(r.ohPerPack).toBe(0)
+    expect(r.ohPerPackR).toBe(0)
+    expect(r.ohPerPackW).toBe(0)
+    expect(r.ohPerPackD).toBe(0)
+  })
+
+  it('total fixed overhead remains intact for break-even', () => {
+    const state = makeState({
+      monthlyVolumes: [{ skuId: 'sku1', qty: 0 }],
+      ohR: true, ohW: true, ohD: true,
+      beIncludeOverhead: true,
+    })
+    const r = calculate(state)
+    // Break-even should still use the full overhead
+    expect(r.ohTotal).toBe(3000)
+    // But per-pack overhead is 0 since no volume
+    expect(r.ohPerPack).toBe(0)
+  })
+
+  it('cash flow still pays full overhead even at zero volume', () => {
+    const state = makeState({
+      monthlyVolumes: [{ skuId: 'sku1', qty: 0 }],
+      ohR: true, ohW: true, ohD: true,
+      includeR: false, includeW: false, includeD: false,
+    })
+    const r = calculate(state)
+    expect(r.cashFlow.months[0].overheadPaid).toBe(3000)
   })
 })

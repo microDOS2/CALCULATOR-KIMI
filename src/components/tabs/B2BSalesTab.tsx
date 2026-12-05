@@ -68,6 +68,7 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
               <Checkbox
                 checked={state.includeW}
                 onCheckedChange={(v) => updateState({ includeW: !!v })}
+                aria-label="Include Wholesale channel"
               />
               Include Wholesale
             </Label>
@@ -75,6 +76,7 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
               <Checkbox
                 checked={state.includeD}
                 onCheckedChange={(v) => updateState({ includeD: !!v })}
+                aria-label="Include Distributor channel"
               />
               Include Distributor
             </Label>
@@ -91,7 +93,7 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs flex items-center gap-1">
+                  <Label htmlFor="b2b-w-discount" className="text-xs flex items-center gap-1">
                     Wholesale Discount %
                     <InfoTooltip
                       text="Discount off your retail price for wholesale buyers. Example: 50% off $57.50 retail = $28.75 wholesale price."
@@ -99,7 +101,9 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                     />
                   </Label>
                   <Input
+                    id="b2b-w-discount"
                     type="number"
+                    inputMode="decimal"
                     className="w-24 h-8"
                     value={state.wDisc}
                     onChange={(e) => updateState({ wDisc: Math.max(0, Math.min(100, Number(e.target.value))) })}
@@ -124,7 +128,7 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs flex items-center gap-1">
+                  <Label htmlFor="b2b-d-discount" className="text-xs flex items-center gap-1">
                     Distributor Discount %
                     <InfoTooltip
                       text="Additional discount off your wholesale price for distributors. Example: 25% off $28.75 wholesale = $21.56 distributor price."
@@ -132,7 +136,9 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                     />
                   </Label>
                   <Input
+                    id="b2b-d-discount"
                     type="number"
+                    inputMode="decimal"
                     className="w-24 h-8"
                     value={state.dDisc}
                     onChange={(e) => updateState({ dDisc: Math.max(0, Math.min(100, Number(e.target.value))) })}
@@ -140,7 +146,7 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs flex items-center gap-1">
+                  <Label htmlFor="b2b-d-duty" className="text-xs flex items-center gap-1">
                     Import Duty %
                     <InfoTooltip
                       text="Import duty rate applied to the distributor's cost. This regulatory cost is added to the distributor's total cost."
@@ -148,7 +154,9 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                     />
                   </Label>
                   <Input
+                    id="b2b-d-duty"
                     type="number"
+                    inputMode="decimal"
                     className="w-24 h-8"
                     value={state.distributorImportDutyRate}
                     onChange={(e) => updateState({ distributorImportDutyRate: Math.max(0, Number(e.target.value)) })}

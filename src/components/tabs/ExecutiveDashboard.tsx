@@ -20,6 +20,7 @@ function KPICard({
   color,
   trend,
   benchmark,
+  dataCalcKey,
 }: {
   title: string;
   value: string;
@@ -28,6 +29,7 @@ function KPICard({
   color: string;
   trend?: "up" | "down" | "neutral";
   benchmark?: string;
+  dataCalcKey?: string;
 }) {
   return (
     <Card className="overflow-hidden">
@@ -35,7 +37,7 @@ function KPICard({
         <div className="flex items-start justify-between">
           <div className="space-y-1">
             <p className="text-xs text-muted-foreground uppercase tracking-wider">{title}</p>
-            <p className="text-2xl font-bold tabular-nums">{value}</p>
+            <p className="text-2xl font-bold tabular-nums" data-calc-key={dataCalcKey}>{value}</p>
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
           <div className={`p-2 rounded-lg ${color}`}>
@@ -159,7 +161,7 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
               <div className="flex items-center justify-between mb-2">
                 <p className="text-sm font-bold">{ch.label}</p>
                 <div className="text-right">
-                  <p className={`text-lg font-bold ${ch.op > 0 ? "text-green-600" : "text-red-600"}`}>
+                  <p className={`text-lg font-bold ${ch.op > 0 ? "text-green-600" : "text-red-600"}`} data-calc-key={`dashboard-channel-op-${ch.label.toLowerCase()}`}>
                     {money3(ch.op)}
                   </p>
                   <p className="text-[10px] text-muted-foreground">op. profit / pack</p>
@@ -168,7 +170,7 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center">
                 <div>
                   <p className="text-[10px] text-muted-foreground">GP / pack</p>
-                  <p className="text-sm font-medium text-green-600">+{money3(ch.gp)}</p>
+                  <p className="text-sm font-medium text-green-600">{money3(ch.gp)}</p>
                 </div>
                 <div>
                   <p className="text-[10px] text-muted-foreground">Margin</p>
@@ -176,11 +178,11 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
                 </div>
                 <div>
                   <p className="text-[10px] text-muted-foreground">OH / pack</p>
-                  <p className="text-sm font-medium text-amber-600">-{money3(ch.ohPerPack)}</p>
+                  <p className="text-sm font-medium text-amber-600">{money3(-ch.ohPerPack)}</p>
                 </div>
                 <div>
                   <p className="text-[10px] text-muted-foreground">Ship / pack</p>
-                  <p className="text-sm font-medium text-cyan-600">-{money3(ch.shipPerPack)}</p>
+                  <p className="text-sm font-medium text-cyan-600">{money3(-ch.shipPerPack)}</p>
                 </div>
                 {ch.marketing > 0 && (
                   <div>
@@ -297,6 +299,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           color="bg-blue-500"
           trend={result.bgmp > 0.3 ? "up" : result.bgmp > 0.15 ? "neutral" : "down"}
           benchmark={formatBenchmarkRange("blendedGrossMargin")}
+          dataCalcKey="dashboard-blended-gross-margin"
         />
         <KPICard
           title="Break-Even Revenue"
@@ -305,6 +308,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           icon={DollarSign}
           color="bg-emerald-500"
           trend="neutral"
+          dataCalcKey="dashboard-break-even-revenue"
         />
         <KPICard
           title="Monthly Volume"
@@ -313,14 +317,16 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           icon={Package}
           color="bg-violet-500"
           trend={result.totalMonthlyVolume > 1000 ? "up" : "neutral"}
+          dataCalcKey="dashboard-monthly-volume"
         />
         <KPICard
           title="COGS / Pack"
           value={money3(result.cogsPerPack)}
-          subtitle="Cost to produce one unit"
+          subtitle="Cost to produce one pack"
           icon={Package}
           color="bg-orange-500"
           trend={result.cogsPerPack < result.retail.price * 0.5 ? "up" : "down"}
+          dataCalcKey="dashboard-cogs-per-pack"
         />
       </div>
 
@@ -332,6 +338,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           icon={DollarSign}
           color="bg-cyan-500"
           trend={result.retail.gp > 0 ? "up" : "down"}
+          dataCalcKey="dashboard-retail-gp"
         />
         <KPICard
           title="Wholesale GP"
@@ -340,6 +347,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           icon={DollarSign}
           color="bg-indigo-500"
           trend={result.wholesale.gp > 0 ? "up" : "down"}
+          dataCalcKey="dashboard-wholesale-gp"
         />
         <KPICard
           title="Distributor GP"
@@ -348,6 +356,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           icon={DollarSign}
           color="bg-pink-500"
           trend={result.distributor.gp > 0 ? "up" : "down"}
+          dataCalcKey="dashboard-distributor-gp"
         />
         <KPICard
           title="Retail Shipping / Pack"
@@ -357,6 +366,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           color="bg-amber-500"
           trend={result.shipPerPack < 5 ? "up" : "down"}
           benchmark={formatBenchmarkRange("shippingCostPerPack")}
+          dataCalcKey="dashboard-retail-shipping"
         />
       </div>
 
@@ -371,6 +381,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
               icon={Truck}
               color="bg-teal-500"
               trend={result.shippingPerPackW < 5 ? "up" : "down"}
+              dataCalcKey="dashboard-wholesale-shipping"
             />
           )}
           {state.includeD && (
@@ -381,6 +392,7 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
               icon={Truck}
               color="bg-teal-600"
               trend={result.shippingPerPackD < 5 ? "up" : "down"}
+              dataCalcKey="dashboard-distributor-shipping"
             />
           )}
         </div>
@@ -425,8 +437,8 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground uppercase tracking-wider">Campaign Effect</p>
-                  <p className={`text-lg font-bold ${campaignEffect >= 0 ? "text-green-600" : "text-red-600"}`}>
-                    {campaignEffect >= 0 ? "+" : ""}{money3(campaignEffect)}
+                  <p className={`text-lg font-bold ${campaignEffect >= 0 ? "text-green-600" : "text-red-600"}`} data-calc-key="dashboard-campaign-effect">
+                    {money3(campaignEffect)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {campaignEffect >= 0 ? "Net positive from promotions" : "Net negative from promotions"}

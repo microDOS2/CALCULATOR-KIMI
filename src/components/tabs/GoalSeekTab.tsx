@@ -10,6 +10,7 @@ import { Crosshair, AlertCircle, CheckCircle2 } from "lucide-react";
 import type { CalculatorState, SKU, Ingredient, MoqTier, PackagingLayer, MonthlyVolume } from "@/types/calculator";
 import { calculate } from "@/lib/calculator";
 import { money3, pct } from "@/lib/calculator";
+import { goalSeek, type GoalSeekResult } from "@/lib/goalSeek";
 import { InfoTooltip } from "@/components/InfoTooltip";
 
 interface GoalSeekTabProps {
@@ -125,7 +126,7 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
   const [targetMetric, setTargetMetric] = useState<TargetMetric>("totalGP");
   const [targetValue, setTargetValue] = useState("");
   const [adjustableInput, setAdjustableInput] = useState<AdjustableInput>("retailPrice");
-  const [result, setResult] = useState<{ value: number; achieved: number; iterations: number } | null>(null);
+  const [result, setResult] = useState<GoalSeekResult | null>(null);
   const [error, setError] = useState("");
 
   const baseResult = useMemo(() => calculate(state), [state]);
@@ -143,58 +144,39 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
 
     const currentInput = getCurrentInputValue(state, adjustableInput);
     const [min, max] = getInputBounds(adjustableInput, currentInput);
-
-    // For ingredient/packaging cost, we use a multiplier approach
-    // For others, we search the absolute value
     const isMultiplier = adjustableInput === "ingredientCost" || adjustableInput === "packagingCost";
 
-    let lo = min;
-    let hi = max;
-    let bestValue = currentInput;
-    let bestAchieved = baseMetric;
-    let bestDiff = Math.abs(baseMetric - target);
+    const evaluate = (input: number): number => {
+      const testState = setInputValue(
+        state,
+        adjustableInput,
+        isMultiplier ? input / currentInput : input
+      );
+      const testResult = calculate(testState);
+      return getMetricValue(testResult, targetMetric);
+    };
 
-    // Binary search for 30 iterations
-    for (let i = 0; i < 30; i++) {
-      const mid = (lo + hi) / 2;
-      let testState: CalculatorState;
+    const solverResult = goalSeek({
+      low: min,
+      high: max,
+      target,
+      evaluate,
+      tolerance: 0.001,
+      maxIterations: 30,
+    });
 
-      if (isMultiplier) {
-        // Apply multiplier to base state
-        testState = setInputValue(state, adjustableInput, mid / currentInput);
-      } else {
-        testState = setInputValue(state, adjustableInput, mid);
-      }
-
-      try {
-        const testResult = calculate(testState);
-        const achieved = getMetricValue(testResult, targetMetric);
-        const diff = achieved - target;
-
-        if (Math.abs(achieved - target) < bestDiff) {
-          bestDiff = Math.abs(achieved - target);
-          bestValue = mid;
-          bestAchieved = achieved;
-        }
-
-        if (diff > 0) {
-          hi = mid;
-        } else {
-          lo = mid;
-        }
-      } catch {
-        break;
-      }
+    if (solverResult.status === 'invalid_target') {
+      setError(solverResult.message);
+      return;
     }
 
-    if (bestDiff > Math.abs(baseMetric) * 0.5) {
-      setError(`Target may be unreachable. Closest achieved: ${formatMetricValue(targetMetric, bestAchieved)}`);
-    }
-
-    setResult({ value: bestValue, achieved: bestAchieved, iterations: 30 });
-  }, [state, targetMetric, targetValue, adjustableInput, baseMetric]);
+    setResult(solverResult);
+  }, [state, targetMetric, targetValue, adjustableInput]);
 
   const isMultiplier = adjustableInput === "ingredientCost" || adjustableInput === "packagingCost";
+
+  const isSuccess = result?.status === 'success';
+  const isWarning = result?.status === 'unreachable' || result?.status === 'constant';
 
   return (
     <div className="space-y-6">
@@ -205,7 +187,7 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
             Goal Seek / Target Finder
             <span className="bg-violet-100 text-violet-700 text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider">Power Tool</span>
             <InfoTooltip
-              text="Work backward from a target. Select what you want to achieve (e.g., '$50 gross profit per pack'), pick which input to adjust (e.g., 'Retail Price'), and the solver finds the exact value that hits your target. Uses 30-iteration binary search for precision."
+              text="Work backward from a target. Select what you want to achieve (e.g., '$50 gross profit per pack'), pick which input to adjust (e.g., 'Retail Price'), and the solver finds the exact value that hits your target. Uses 30-iteration direction-aware binary search for precision."
               label="Goal Seek"
             />
           </CardTitle>
@@ -282,18 +264,26 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
         </CardContent>
       </Card>
 
-      {/* Result */}
-      {error && (
-        <Card className="border-amber-200">
+      {/* Error / Warning */}
+      {(error || isWarning) && (
+        <Card className="border-amber-200" role="status" aria-live="polite">
           <CardContent className="p-4 flex items-center gap-2 text-sm text-amber-700">
             <AlertCircle className="h-5 w-5 shrink-0" />
-            {error}
+            <span>
+              {error || (result?.message ?? '')}
+              {result && result.status !== 'invalid_target' && (
+                <>
+                  {' '}Closest achieved: {formatMetricValue(targetMetric, result.achieved)} at {isMultiplier ? `${result.value.toFixed(2)}x` : (adjustableInput === "volume" ? Math.round(result.value).toLocaleString() : money3(result.value))}.
+                </>
+              )}
+            </span>
           </CardContent>
         </Card>
       )}
 
-      {result && (
-        <Card className="border-green-200">
+      {/* Success Result */}
+      {isSuccess && result && (
+        <Card className="border-green-200" role="status" aria-live="polite">
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center gap-2 text-green-700">
               <CheckCircle2 className="h-5 w-5" />

@@ -75,8 +75,8 @@ export function CostsTab({
                 const vol = state.monthlyVolumes.find((v) => v.skuId === sku.id);
                 return (
                   <div key={sku.id} className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">{sku.name}</Label>
-                    <Input type="number" min={0} value={vol?.qty ?? 1000}
+                    <Label htmlFor={`monthly-vol-${sku.id}`} className="text-xs text-muted-foreground">{sku.name}</Label>
+                    <Input id={`monthly-vol-${sku.id}`} type="number" min={0} inputMode="decimal" value={vol?.qty ?? 1000}
                       onChange={(e) => updateMonthlyVolume(sku.id, Math.max(0, Number(e.target.value)))} className="h-8" />
                   </div>
                 );
@@ -88,8 +88,8 @@ export function CostsTab({
                 formula={`Sum of all SKU monthly volumes = ${result.totalMonthlyVolume.toLocaleString()}`}
               >
                 <div className="cursor-help space-y-1">
-                  <Label className="text-xs text-muted-foreground">Total Monthly Volume</Label>
-                  <Input value={result.totalMonthlyVolume.toLocaleString()} readOnly className="h-8 bg-muted" />
+                  <Label htmlFor="total-monthly-volume" className="text-xs text-muted-foreground">Total Monthly Volume</Label>
+                  <Input id="total-monthly-volume" value={result.totalMonthlyVolume.toLocaleString()} readOnly className="h-8 bg-muted" />
                 </div>
               </FormulaTooltip>
               <FormulaTooltip
@@ -97,8 +97,8 @@ export function CostsTab({
                 formula={`Total Overhead / Total Volume = ${money(result.ohTotal)} / ${result.totalMonthlyVolume} = ${money3(result.overheadPerUnit)} per unit`}
               >
                 <div className="cursor-help space-y-1">
-                  <Label className="text-xs text-muted-foreground">Overhead / Unit</Label>
-                  <Input value={money3(result.overheadPerUnit)} readOnly className="h-8 bg-muted" />
+                  <Label htmlFor="overhead-per-unit" className="text-xs text-muted-foreground">Overhead / Unit</Label>
+                  <Input id="overhead-per-unit" value={money3(result.overheadPerUnit)} readOnly className="h-8 bg-muted" />
                 </div>
               </FormulaTooltip>
             </div>
@@ -106,7 +106,11 @@ export function CostsTab({
 
           {/* Third Party Toggle */}
           <Label className="flex items-center gap-2 text-sm cursor-pointer">
-            <Checkbox checked={state.includeThirdParty} onCheckedChange={(v) => updateState({ includeThirdParty: !!v })} />
+            <Checkbox
+              checked={state.includeThirdParty}
+              onCheckedChange={(v) => updateState({ includeThirdParty: !!v })}
+              aria-label="Include Third Party Costs in Overhead"
+            />
             Include Third Party Costs in Overhead
             {state.includeThirdParty && result.thirdPartyTotal > 0 && (
               <span className="text-xs text-muted-foreground ml-2">(+{money(result.thirdPartyTotal)})</span>
@@ -117,12 +121,31 @@ export function CostsTab({
           <div className="space-y-2">
             {state.overhead.map((item) => (
               <div key={item.id} className="flex items-center gap-2">
-                <Input placeholder="Name" value={item.name}
-                  onChange={(e) => updateOverhead(item.id, { name: e.target.value })} className="w-48 h-8" />
-                <Input type="number" step="0.01" placeholder="$/month" value={item.cost}
-                  onChange={(e) => updateOverhead(item.id, { cost: Number(e.target.value) })} className="w-32 h-8" />
+                <Input
+                  id={`overhead-name-${item.id}`}
+                  placeholder="Name"
+                  value={item.name}
+                  onChange={(e) => updateOverhead(item.id, { name: e.target.value })}
+                  className="w-48 h-8"
+                  aria-label={`Overhead item name for ${item.name || 'new item'}`}
+                />
+                <Input
+                  id={`overhead-cost-${item.id}`}
+                  type="number"
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="$/month"
+                  value={item.cost}
+                  onChange={(e) => {
+                    const raw = Number(e.target.value);
+                    updateOverhead(item.id, { cost: Math.max(0, raw) });
+                  }}
+                  className="w-32 h-8"
+                  aria-label={`Monthly cost for overhead item ${item.name || item.id}`}
+                />
                 <Button size="sm" variant="ghost" className="text-destructive h-8"
-                  onClick={() => removeOverhead(item.id)}>
+                  onClick={() => removeOverhead(item.id)}
+                  aria-label={`Remove overhead item ${item.name || item.id}`}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -136,15 +159,15 @@ export function CostsTab({
             </p>
             <div className="flex items-center gap-4 flex-wrap">
               <Label className={`flex items-center gap-2 text-sm ${state.includeR ? "text-foreground" : "text-muted-foreground opacity-50"}`}>
-                <Checkbox checked={state.ohR} disabled className="opacity-100 cursor-default" />
+                <Checkbox checked={state.ohR} disabled className="opacity-100 cursor-default" aria-label="Retail overhead allocation (auto-synced)" />
                 Retail {state.includeR ? "(active)" : "(no sales)"}
               </Label>
               <Label className={`flex items-center gap-2 text-sm ${state.includeW ? "text-foreground" : "text-muted-foreground opacity-50"}`}>
-                <Checkbox checked={state.ohW} disabled className="opacity-100 cursor-default" />
+                <Checkbox checked={state.ohW} disabled className="opacity-100 cursor-default" aria-label="Wholesale overhead allocation (auto-synced)" />
                 Wholesale {state.includeW ? "(active)" : "(no sales)"}
               </Label>
               <Label className={`flex items-center gap-2 text-sm ${state.includeD ? "text-foreground" : "text-muted-foreground opacity-50"}`}>
-                <Checkbox checked={state.ohD} disabled className="opacity-100 cursor-default" />
+                <Checkbox checked={state.ohD} disabled className="opacity-100 cursor-default" aria-label="Distributor overhead allocation (auto-synced)" />
                 Distributor {state.includeD ? "(active)" : "(no sales)"}
               </Label>
             </div>
@@ -176,7 +199,11 @@ export function CostsTab({
         </CardHeader>
         <CardContent>
           <Label className="flex items-center gap-2 text-sm cursor-pointer mb-4">
-            <Checkbox checked={state.beIncludeOverhead} onCheckedChange={(v) => updateState({ beIncludeOverhead: !!v })} />
+            <Checkbox
+              checked={state.beIncludeOverhead}
+              onCheckedChange={(v) => updateState({ beIncludeOverhead: !!v })}
+              aria-label="Include Monthly Overhead in Break-Even Calculation"
+            />
             Include Monthly Overhead in Calculation
           </Label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

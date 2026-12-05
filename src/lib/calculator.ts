@@ -65,7 +65,7 @@ export function calculateCampaignImpact(
 
     if (campaign.affectedChannels.retail && state.includeR) {
       affectedChannels.add("Retail");
-      const normalWeeklyVolume = monthlyPacks.R / 4.33;
+      const normalWeeklyVolume = monthlyPacks.R / (52 / 12);
       const campaignWeeklyVolume = normalWeeklyVolume * volumeMultiplier;
       const normalRev = normalWeeklyVolume * baseResult.retail.price * weeks;
       const discountedPrice = baseResult.retail.price * (1 - campaign.discountPercent / 100);
@@ -76,7 +76,7 @@ export function calculateCampaignImpact(
     }
     if (campaign.affectedChannels.wholesale && state.includeW) {
       affectedChannels.add("Wholesale");
-      const normalWeeklyVolume = monthlyPacks.W / 4.33;
+      const normalWeeklyVolume = monthlyPacks.W / (52 / 12);
       const campaignWeeklyVolume = normalWeeklyVolume * volumeMultiplier;
       const normalRev = normalWeeklyVolume * baseResult.wholesale.price * weeks;
       const discountedPrice = baseResult.wholesale.price * (1 - campaign.discountPercent / 100);
@@ -87,7 +87,7 @@ export function calculateCampaignImpact(
     }
     if (campaign.affectedChannels.distributor && state.includeD) {
       affectedChannels.add("Distributor");
-      const normalWeeklyVolume = monthlyPacks.D / 4.33;
+      const normalWeeklyVolume = monthlyPacks.D / (52 / 12);
       const campaignWeeklyVolume = normalWeeklyVolume * volumeMultiplier;
       const normalRev = normalWeeklyVolume * baseResult.distributor.price * weeks;
       const discountedPrice = baseResult.distributor.price * (1 - campaign.discountPercent / 100);
@@ -137,10 +137,25 @@ export const money = (n: number): string => {
 
 export const money3 = (n: number): string => {
   const x = Number(n || 0);
-  if (!isFinite(x)) return "$0";
-  const s = Math.abs(x).toFixed(3);
+  if (!isFinite(x) || x === 0) return "$0";
+  const absX = Math.abs(x);
+  let s: string;
+  if (absX >= 0.0005) {
+    // Normal 3-decimal path
+    s = absX.toFixed(3);
+  } else {
+    // Small values: use enough precision to show the first significant digit accurately
+    const sigDigits = Math.max(1, Math.ceil(-Math.log10(absX)));
+    s = absX.toPrecision(sigDigits + 1);
+    // Fall back from scientific notation
+    if (s.includes("e")) {
+      s = absX.toFixed(sigDigits + 1);
+    }
+  }
   const trimmed = s.replace(/\.?0+$/, "");
-  const out = trimmed.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const [intPart, decPart] = trimmed.split(".");
+  const intWithCommas = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const out = decPart !== undefined ? `${intWithCommas}.${decPart}` : intWithCommas;
   return (x < 0 ? "-" : "") + "$" + out;
 };
 
@@ -418,13 +433,9 @@ export function calculate(state: CalculatorState): CalculationResult {
   const monthlyCogsPerPack = totalMonthlyVolume > 0 ? monthlyCogsTotal / totalMonthlyVolume : cogsPerPack;
 
   // Overhead per pack — only allocated across channels where overhead is enabled
-  const ohChannelsActive = (ohR ? 1 : 0) + (ohW ? 1 : 0) + (ohD ? 1 : 0);
-  const includedMonthlyVolume = Math.max(
-    1,
-    (ohR ? monthlyPacksR : 0) + (ohW ? monthlyPacksW : 0) + (ohD ? monthlyPacksD : 0)
-  );
-  // Overhead per pack — when no channels carry overhead, per-pack overhead is $0
-  const ohPerPack = ohChannelsActive > 0 ? ohTotal / includedMonthlyVolume : 0;
+  const includedMonthlyVolume = (ohR ? monthlyPacksR : 0) + (ohW ? monthlyPacksW : 0) + (ohD ? monthlyPacksD : 0);
+  // Overhead per pack — when no volume carries overhead, per-pack overhead is $0
+  const ohPerPack = includedMonthlyVolume > 0 ? ohTotal / includedMonthlyVolume : 0;
   const ohPerPackR = ohR ? ohPerPack : 0;
   const ohPerPackW = ohW ? ohPerPack : 0;
   const ohPerPackD = ohD ? ohPerPack : 0;
@@ -915,8 +926,8 @@ function calculateSubscriptions(
 
     for (let m = 1; m <= 12; m++) {
       const monthLabel = new Date(2026, m - 1, 1).toLocaleString("en", { month: "short" });
-      const newSubs = Math.round(currentSubs * (plan.monthlyGrowthRate / 100));
-      const churned = Math.round(currentSubs * (plan.monthlyChurnRate / 100));
+      const newSubs = currentSubs * (plan.monthlyGrowthRate / 100);
+      const churned = currentSubs * (plan.monthlyChurnRate / 100);
       const endingSubs = Math.max(0, currentSubs + newSubs - churned);
       const monthlyRevenue = currentSubs * plan.monthlyPrice;
       const monthlyCOGS = currentSubs * cogsPerSubscriberMonth;
@@ -1009,8 +1020,6 @@ function calculateCashFlow(
   let totalOut = 0;
   let lowestBalance = balance;
   let lowestMonth = 0;
-  let cashBreakevenMonth: number | null = null;
-  let hasBeenPositive = false;
 
   // Payment delay in months per channel (ceil(days/30))
   const retailDelay = Math.ceil(customerPaymentTerms.retailDays / 30);
@@ -1046,8 +1055,18 @@ function calculateCashFlow(
     const cashIn = revenueCollected + subscriptionRevenue;
 
     // --- CASH OUT ---
-    // COGS paid after inventory lead time + supplier payment terms (uses monthly-based MOQ pricing)
-    const cogsPaid = m > cogsDelayMonths ? monthlyCogsPerPack * totalMonthlyVolume : 0;
+    // Product COGS paid after inventory lead time + supplier payment terms (uses monthly-based MOQ pricing)
+    const productCogsPaid = m > cogsDelayMonths ? monthlyCogsPerPack * totalMonthlyVolume : 0;
+
+    // Subscription COGS paid after same delay
+    let subscriptionCogsPaid = 0;
+    for (const plan of subscriptionSummary.plans) {
+      const monthData = plan.months[m - 1];
+      if (monthData) {
+        subscriptionCogsPaid += monthData.monthlyCOGS;
+      }
+    }
+    const cogsPaid = productCogsPaid + (m > cogsDelayMonths ? subscriptionCogsPaid : 0);
 
     const overheadPaid = ohTotal;
     const commissionsPaid = commissionTotalComm;
@@ -1070,9 +1089,7 @@ function calculateCashFlow(
     const shippingBonusTotal = state.shippingEmployeesEnabled
       ? state.shippingEmployees.reduce((s, e) => s + (e.perItemBonusEnabled ? e.perItemBonus * totalMonthlyVolume : 0), 0)
       : 0;
-    const shippingMaterialsTotal = state.shippingEmployeesEnabled
-      ? state.shippingMaterials.reduce((s, m2) => s + m2.costPerPack * totalMonthlyVolume, 0)
-      : 0;
+    const shippingMaterialsTotal = state.shippingMaterials.reduce((s, m2) => s + m2.costPerPack * totalMonthlyVolume, 0);
 
     const cashOut = cogsPaid + overheadPaid + commissionsPaid + overridesPaid + debtPaid + capexPaid + marketingSalaryTotal + marketingExpenseTotal + shippingSalaryTotal + shippingBonusTotal + shippingMaterialsTotal;
 
@@ -1085,13 +1102,6 @@ function calculateCashFlow(
     if (balance < lowestBalance) {
       lowestBalance = balance;
       lowestMonth = m;
-    }
-
-    if (balance > 0 && !hasBeenPositive) {
-      hasBeenPositive = true;
-    }
-    if (balance > 0 && cashBreakevenMonth === null && m > 1) {
-      cashBreakevenMonth = m;
     }
 
     months.push({
@@ -1117,14 +1127,28 @@ function calculateCashFlow(
     });
   }
 
+  // Determine cash breakeven: first month of the final uninterrupted positive run through month 12
+  let cashBreakevenMonth: number | null = null;
+  if (months.length > 0 && months[months.length - 1].endingBalance > 0) {
+    cashBreakevenMonth = 12;
+    for (let i = 10; i >= 0; i--) {
+      if (months[i].endingBalance > 0) {
+        cashBreakevenMonth = i + 1;
+      } else {
+        break;
+      }
+    }
+  }
+
   // Build weekly interpolation from monthly data
   const weekly: CashFlowWeek[] = [];
   let weekBalance = startingCashBalance;
+  const weeksPerMonth = 52 / 12;
   for (let w = 1; w <= 52; w++) {
-    const mIdx = Math.min(11, Math.floor((w - 1) / 4.33));
+    const mIdx = Math.min(11, Math.floor((w - 1) / weeksPerMonth));
     const monthData = months[mIdx];
-    const weekIn = monthData ? monthData.cashIn / 4.33 : 0;
-    const weekOut = monthData ? monthData.cashOut / 4.33 : 0;
+    const weekIn = monthData ? monthData.cashIn / weeksPerMonth : 0;
+    const weekOut = monthData ? monthData.cashOut / weeksPerMonth : 0;
     const weekNet = weekIn - weekOut;
     const weekStart = weekBalance;
     weekBalance += weekNet;

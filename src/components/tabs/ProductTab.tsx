@@ -1,3 +1,4 @@
+import { useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +44,8 @@ function enforceMix(key: "mixR" | "mixW" | "mixD", value: number, sku: SKU): Par
   return result;
 }
 
+type IngError = { mgPerUnit?: string; costPerMg?: string };
+
 export function ProductTab({
   state,
   result,
@@ -55,6 +58,27 @@ export function ProductTab({
   updateIngredient,
   removeIngredient,
 }: ProductTabProps) {
+  const [ingErrors, setIngErrors] = useState<Record<string, IngError>>({});
+
+  const clampIng = useCallback((id: string, field: keyof IngError, raw: number, setter: (v: number) => void) => {
+    const clamped = Math.max(0, raw);
+    setter(clamped);
+    if (raw < 0) {
+      setIngErrors((prev) => ({ ...prev, [id]: { ...prev[id], [field]: "Value cannot be negative. Clamped to 0." } }));
+      setTimeout(() => {
+        setIngErrors((prev) => {
+          const next = { ...prev, [id]: { ...prev[id], [field]: undefined } };
+          if (!next[id].mgPerUnit && !next[id].costPerMg) {
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const { [id]: _removed, ...rest } = next;
+            return rest;
+          }
+          return next;
+        });
+      }, 3000);
+    }
+  }, []);
+
   return (
     <div className="space-y-6">
       {/* SKU Editor */}
@@ -79,37 +103,38 @@ export function ProductTab({
             <div key={sku.id} className="border rounded-lg p-4 space-y-3">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">SKU Name</Label>
-                  <Input value={sku.name} onChange={(e) => updateSKU(sku.id, { name: e.target.value })} className="h-8" />
+                  <Label htmlFor={`sku-name-${sku.id}`} className="text-xs">SKU Name</Label>
+                  <Input id={`sku-name-${sku.id}`} value={sku.name} onChange={(e) => updateSKU(sku.id, { name: e.target.value })} className="h-8" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">
+                  <Label htmlFor={`sku-units-${sku.id}`} className="text-xs">
                     Units / Pack
                     <FormulaBadge
                       label="Units per Pack"
                       formula={`Number of units (e.g., pills, items) in each retail pack. Current: ${sku.unitsPerPack}`}
                     />
                   </Label>
-                  <Input type="number" min={1} value={sku.unitsPerPack}
+                  <Input id={`sku-units-${sku.id}`} type="number" min={1} inputMode="decimal" value={sku.unitsPerPack}
                     onChange={(e) => updateSKU(sku.id, { unitsPerPack: Math.max(1, Number(e.target.value)) })} className="h-8" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">
+                  <Label htmlFor={`sku-price-${sku.id}`} className="text-xs">
                     Retail Price / Pack
                     <FormulaBadge
                       label="Retail Price"
                       formula={`Final consumer price for one pack. Current: ${money3(sku.retailPrice)}`}
                     />
                   </Label>
-                  <Input type="number" step="0.01" min={0} value={sku.retailPrice}
+                  <Input id={`sku-price-${sku.id}`} type="number" step="0.01" min={0} inputMode="decimal" value={sku.retailPrice}
                     onChange={(e) => updateSKU(sku.id, { retailPrice: Math.max(0, Number(e.target.value)) })} className="h-8" />
                   {sku.retailPrice === 0 && (
-                    <p className="text-xs text-amber-700">A $0 price produces no revenue and makes margin percentages unavailable.</p>
+                    <p className="text-xs text-amber-700" role="status" aria-live="polite">A $0 price produces no revenue and makes margin percentages unavailable.</p>
                   )}
                 </div>
                 <div className="flex items-end">
                   <Button size="sm" variant="ghost" className="text-destructive"
-                    onClick={() => removeSKU(sku.id)} disabled={state.skus.length <= 1}>
+                    onClick={() => removeSKU(sku.id)} disabled={state.skus.length <= 1}
+                    aria-label={`Remove SKU ${sku.name || sku.id}`}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -117,10 +142,10 @@ export function ProductTab({
               <div className="grid grid-cols-3 gap-2">
                 {(["mixR", "mixW", "mixD"] as const).map((k) => (
                   <div key={k} className="space-y-1">
-                    <Label className="text-xs">
+                    <Label htmlFor={`sku-${sku.id}-${k}`} className="text-xs">
                       % {k === "mixR" ? "Retail" : k === "mixW" ? "Wholesale" : "Distributor"}
                     </Label>
-                    <Input type="number" min={0} max={100} value={sku[k]}
+                    <Input id={`sku-${sku.id}-${k}`} type="number" min={0} max={100} inputMode="decimal" value={sku[k]}
                       onChange={(e) => updateSKU(sku.id, enforceMix(k, Number(e.target.value), sku))} className="h-8" />
                   </div>
                 ))}
@@ -150,8 +175,8 @@ export function ProductTab({
               const item = state.order.find((o) => o.skuId === sku.id);
               return (
                 <div key={sku.id} className="space-y-1">
-                  <Label className="text-xs font-medium">{sku.name}</Label>
-                  <Input type="number" min={0} value={item?.qty ?? 0}
+                  <Label htmlFor={`order-qty-${sku.id}`} className="text-xs font-medium">{sku.name}</Label>
+                  <Input id={`order-qty-${sku.id}`} type="number" min={0} inputMode="decimal" value={item?.qty ?? 0}
                     onChange={(e) => updateOrderQty(sku.id, Math.max(0, Number(e.target.value)))} className="h-8" />
                 </div>
               );
@@ -189,31 +214,50 @@ export function ProductTab({
             <span></span>
           </div>
           {state.ingredients.map((ing) => {
+            const err = ingErrors[ing.id];
+            const mgFieldId = `ing-mg-${ing.id}`;
+            const costFieldId = `ing-cost-${ing.id}`;
+            const nameFieldId = `ing-name-${ing.id}`;
 
             return (
             <div key={ing.id} className="space-y-2">
               <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-center">
-                <Input placeholder="Name" value={ing.name}
-                  onChange={(e) => updateIngredient(ing.id, { name: e.target.value })} className="h-8" />
-                <Input type="number" step={state.unitSystem === 'mg' ? "0.0001" : "0.000001"}
+                <Input id={nameFieldId} placeholder="Name" value={ing.name}
+                  onChange={(e) => updateIngredient(ing.id, { name: e.target.value })} className="h-8"
+                  aria-label={`Ingredient name for ${ing.name || 'new ingredient'}`} />
+                <Input id={mgFieldId} type="number" step={state.unitSystem === 'mg' ? "0.0001" : "0.000001"}
+                  inputMode="decimal"
                   placeholder={state.unitSystem === 'mg' ? 'mg' : 'oz'}
                   value={state.unitSystem === 'mg' ? ing.mgPerUnit : Number((ing.mgPerUnit / MG_PER_OZ).toFixed(6))}
                   onChange={(e) => {
-                    const val = Number(e.target.value);
-                    updateIngredient(ing.id, { mgPerUnit: state.unitSystem === 'mg' ? val : val * MG_PER_OZ });
-                  }} className="h-8 w-28" />
-                <Input type="number" step={state.unitSystem === 'mg' ? "0.000001" : "0.0000001"}
+                    const raw = Number(e.target.value);
+                    clampIng(ing.id, 'mgPerUnit', raw, (clamped) => {
+                      updateIngredient(ing.id, { mgPerUnit: state.unitSystem === 'mg' ? clamped : clamped * MG_PER_OZ });
+                    });
+                  }} className="h-8 w-28"
+                  aria-label={`${state.unitSystem === 'mg' ? 'Milligrams' : 'Ounces'} per unit for ${ing.name || 'new ingredient'}`} />
+                <Input id={costFieldId} type="number" step={state.unitSystem === 'mg' ? "0.000001" : "0.0000001"}
+                  inputMode="decimal"
                   placeholder={state.unitSystem === 'mg' ? '$/mg' : '$/oz'}
                   value={state.unitSystem === 'mg' ? ing.costPerMg : Number((ing.costPerMg * MG_PER_OZ).toFixed(7))}
                   onChange={(e) => {
-                    const val = Number(e.target.value);
-                    updateIngredient(ing.id, { costPerMg: state.unitSystem === 'mg' ? val : val / MG_PER_OZ });
-                  }} className="h-8 w-28" />
+                    const raw = Number(e.target.value);
+                    clampIng(ing.id, 'costPerMg', raw, (clamped) => {
+                      updateIngredient(ing.id, { costPerMg: state.unitSystem === 'mg' ? clamped : clamped / MG_PER_OZ });
+                    });
+                  }} className="h-8 w-28"
+                  aria-label={`Cost per ${state.unitSystem === 'mg' ? 'milligram' : 'ounce'} for ${ing.name || 'new ingredient'}`} />
                 <Button size="sm" variant="ghost" className="text-destructive h-8"
-                  onClick={() => removeIngredient(ing.id)}>
+                  onClick={() => removeIngredient(ing.id)}
+                  aria-label={`Remove ingredient ${ing.name || ing.id}`}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
+              {(err?.mgPerUnit || err?.costPerMg) && (
+                <p className="text-xs text-red-600" role="status" aria-live="polite">
+                  {err?.mgPerUnit || err?.costPerMg}
+                </p>
+              )}
 
               {/* MOQ Tier Editor */}
               <Card className="border-dashed border-2 bg-gradient-to-br from-amber-100 via-amber-50 to-white dark:from-amber-900/30 dark:via-amber-950/20 dark:to-transparent shadow-md border-l-4 border-l-amber-400">
@@ -243,9 +287,11 @@ export function ProductTab({
                   {ing.moqTiers.map((tier, idx) => (
                     <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
                       <div className="space-y-0.5">
-                        <Label className="text-[10px] text-muted-foreground">Min Order (mg)</Label>
+                        <Label htmlFor={`moq-min-${ing.id}-${idx}`} className="text-[10px] text-muted-foreground">Min Order (mg)</Label>
                         <Input
+                          id={`moq-min-${ing.id}-${idx}`}
                           type="number"
+                          inputMode="decimal"
                           value={tier.minOrderMg}
                           onChange={(e) => {
                             const newTiers = [...ing.moqTiers];
@@ -253,13 +299,16 @@ export function ProductTab({
                             updateIngredient(ing.id, { moqTiers: newTiers });
                           }}
                           className="h-7 text-xs"
+                          aria-label={`MOQ tier ${idx + 1} minimum order milligrams for ${ing.name || 'new ingredient'}`}
                         />
                       </div>
                       <div className="space-y-0.5">
-                        <Label className="text-[10px] text-muted-foreground">Cost / mg ($)</Label>
+                        <Label htmlFor={`moq-cost-${ing.id}-${idx}`} className="text-[10px] text-muted-foreground">Cost / mg ($)</Label>
                         <Input
+                          id={`moq-cost-${ing.id}-${idx}`}
                           type="number"
                           step="0.000001"
+                          inputMode="decimal"
                           value={tier.costPerMg}
                           onChange={(e) => {
                             const newTiers = [...ing.moqTiers];
@@ -267,6 +316,7 @@ export function ProductTab({
                             updateIngredient(ing.id, { moqTiers: newTiers });
                           }}
                           className="h-7 text-xs"
+                          aria-label={`MOQ tier ${idx + 1} cost per milligram for ${ing.name || 'new ingredient'}`}
                         />
                       </div>
                       <Button
@@ -277,6 +327,7 @@ export function ProductTab({
                           const newTiers = ing.moqTiers.filter((_, i) => i !== idx);
                           updateIngredient(ing.id, { moqTiers: newTiers });
                         }}
+                        aria-label={`Remove MOQ tier ${idx + 1} for ${ing.name || 'new ingredient'}`}
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
@@ -302,7 +353,7 @@ export function ProductTab({
           {/* CSV Bulk Import */}
           <div className="flex items-center gap-2 py-1">
             <div className="h-0.5 flex-1 bg-gradient-to-r from-blue-300 to-transparent" />
-            <span className="text-xs font-bold text-blue-600 uppercase tracking-wider bg-blue-100 px-2 py-0.5 rounded">Import & Pricing Tools</span>
+            <span className="text-xs font-bold text-blue-600 uppercase tracking-wider bg-blue-100 px-2 py-0.5 rounded">Import &amp; Pricing Tools</span>
             <div className="h-0.5 flex-1 bg-gradient-to-l from-blue-300 to-transparent" />
           </div>
           <CsvImportSection

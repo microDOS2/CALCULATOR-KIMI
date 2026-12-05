@@ -30,6 +30,10 @@ interface SubscriptionsTabProps {
   removeItem: (planId: string, skuId: string) => void;
 }
 
+function fmtSub(n: number): string {
+  return Math.round(n).toLocaleString();
+}
+
 export function SubscriptionsTab({
   skus,
   plans,
@@ -86,7 +90,7 @@ export function SubscriptionsTab({
                 <Card className="cursor-help">
                   <CardContent className="p-3">
                     <div className="text-xs text-muted-foreground">Starting Subscribers</div>
-                    <div className="text-xl font-bold tabular-nums">{summary.totalSubscribers.toLocaleString()}</div>
+                    <div className="text-xl font-bold tabular-nums">{Math.round(summary.totalSubscribers).toLocaleString()}</div>
                   </CardContent>
                 </Card>
               </FormulaTooltip>
@@ -223,10 +227,10 @@ export function SubscriptionsTab({
                         {plan.months.map((m) => (
                           <TableRow key={m.month}>
                             <TableCell className="font-medium">{m.monthLabel}</TableCell>
-                            <TableCell className="text-right">{m.startingSubscribers.toLocaleString()}</TableCell>
-                            <TableCell className="text-right text-green-600">+{m.newSubscribers.toLocaleString()}</TableCell>
-                            <TableCell className="text-right text-red-500">-{m.churnedSubscribers.toLocaleString()}</TableCell>
-                            <TableCell className="text-right font-medium">{m.endingSubscribers.toLocaleString()}</TableCell>
+                            <TableCell className="text-right">{fmtSub(m.startingSubscribers)}</TableCell>
+                            <TableCell className="text-right text-green-600">+{fmtSub(m.newSubscribers)}</TableCell>
+                            <TableCell className="text-right text-red-500">-{fmtSub(m.churnedSubscribers)}</TableCell>
+                            <TableCell className="text-right font-medium">{fmtSub(m.endingSubscribers)}</TableCell>
                             <TableCell className="text-right">{money(m.monthlyRevenue)}</TableCell>
                             <TableCell className="text-right">{money(m.monthlyCOGS)}</TableCell>
                             <TableCell className="text-right font-medium">{money(m.monthlyGrossProfit)}</TableCell>
@@ -245,12 +249,12 @@ export function SubscriptionsTab({
                           <CardContent className="p-3 space-y-2">
                             <div className="flex items-center justify-between">
                               <span className="font-semibold text-sm">{m.monthLabel}</span>
-                              <span className="text-xs text-muted-foreground">Ending: {m.endingSubscribers.toLocaleString()}</span>
+                              <span className="text-xs text-muted-foreground">Ending: {fmtSub(m.endingSubscribers)}</span>
                             </div>
                             <div className="grid grid-cols-2 gap-2 text-xs">
-                              <div><span className="text-muted-foreground">Starting:</span> {m.startingSubscribers.toLocaleString()}</div>
-                              <div><span className="text-green-600">+New:</span> {m.newSubscribers.toLocaleString()}</div>
-                              <div><span className="text-red-500">-Churn:</span> {m.churnedSubscribers.toLocaleString()}</div>
+                              <div><span className="text-muted-foreground">Starting:</span> {fmtSub(m.startingSubscribers)}</div>
+                              <div><span className="text-green-600">+New:</span> {fmtSub(m.newSubscribers)}</div>
+                              <div><span className="text-red-500">-Churn:</span> {fmtSub(m.churnedSubscribers)}</div>
                               <div><span className="text-muted-foreground">Revenue:</span> {money(m.monthlyRevenue)}</div>
                               <div><span className="text-muted-foreground">COGS:</span> {money(m.monthlyCOGS)}</div>
                               <div><span className="font-medium">Gross Profit:</span> {money(m.monthlyGrossProfit)}</div>
@@ -306,7 +310,7 @@ function PlanEditor({
           <Checkbox
             checked={plan.included}
             onCheckedChange={(v) => onUpdate(plan.id, { included: !!v })}
-            title="Include this plan in projections"
+            aria-label={`Include plan ${plan.name || 'Unnamed Plan'} in projections`}
           />
           <button onClick={onToggle} className="flex-1 text-left">
             <span className="font-semibold text-sm">{plan.name || "Unnamed Plan"}</span>
@@ -314,7 +318,8 @@ function PlanEditor({
               ${plan.monthlyPrice.toFixed(2)}/mo · {plan.startingSubscribers} subs · {plan.items.length} SKU{plan.items.length !== 1 ? "s" : ""}
             </span>
           </button>
-          <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => onRemove(plan.id)}>
+          <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => onRemove(plan.id)}
+            aria-label={`Remove plan ${plan.name || plan.id}`}>
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
@@ -324,46 +329,46 @@ function PlanEditor({
             {/* Plan settings */}
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">
+                <Label htmlFor={`plan-name-${plan.id}`} className="text-xs">
                   Plan Name
                   <InfoTooltip text="The name of this subscription tier that customers see (e.g., 'Basic Monthly', 'Premium Bundle', 'Family Plan'). This is for your reference only." label="Plan Name" />
                 </Label>
-                <Input value={plan.name} onChange={(e) => onUpdate(plan.id, { name: e.target.value })} className="h-8" />
+                <Input id={`plan-name-${plan.id}`} value={plan.name} onChange={(e) => onUpdate(plan.id, { name: e.target.value })} className="h-8" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">
+                <Label htmlFor={`plan-price-${plan.id}`} className="text-xs">
                   Monthly Price ($)
                   <InfoTooltip text="The amount each subscriber pays every month for this plan. This is your recurring revenue per subscriber. Set this based on the value of the products included and your target margins." label="Monthly Price" />
                 </Label>
-                <Input type="number" step="0.01" value={plan.monthlyPrice} onChange={(e) => onUpdate(plan.id, { monthlyPrice: Number(e.target.value) })} className="h-8" />
+                <Input id={`plan-price-${plan.id}`} type="number" step="0.01" inputMode="decimal" value={plan.monthlyPrice} onChange={(e) => onUpdate(plan.id, { monthlyPrice: Number(e.target.value) })} className="h-8" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">
+                <Label htmlFor={`plan-subs-${plan.id}`} className="text-xs">
                   Starting Subscribers
                   <InfoTooltip text="How many subscribers you already have (or expect to launch with) at month 1. This is your baseline — growth and churn are applied to this number going forward." label="Starting Subscribers" />
                 </Label>
-                <Input type="number" value={plan.startingSubscribers} onChange={(e) => onUpdate(plan.id, { startingSubscribers: Math.max(0, Number(e.target.value)) })} className="h-8" />
+                <Input id={`plan-subs-${plan.id}`} type="number" inputMode="decimal" value={plan.startingSubscribers} onChange={(e) => onUpdate(plan.id, { startingSubscribers: Math.max(0, Number(e.target.value)) })} className="h-8" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">
+                <Label htmlFor={`plan-growth-${plan.id}`} className="text-xs">
                   Growth Rate (%/mo)
                   <InfoTooltip text="The percentage of your existing subscriber base that joins as new subscribers each month. For example, 5% means if you have 100 subscribers, you gain 5 new ones next month. This compounds over time. Set to 0 for a flat projection." label="Growth Rate" />
                 </Label>
-                <Input type="number" step="0.1" value={plan.monthlyGrowthRate} onChange={(e) => onUpdate(plan.id, { monthlyGrowthRate: Number(e.target.value) })} className="h-8" />
+                <Input id={`plan-growth-${plan.id}`} type="number" step="0.1" inputMode="decimal" value={plan.monthlyGrowthRate} onChange={(e) => onUpdate(plan.id, { monthlyGrowthRate: Number(e.target.value) })} className="h-8" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">
+                <Label htmlFor={`plan-churn-${plan.id}`} className="text-xs">
                   Churn Rate (%/mo)
                   <InfoTooltip text="The percentage of subscribers who cancel each month. For example, 3% means 3 out of 100 subscribers leave each month. Lower churn = more stable revenue. Industry average for physical product subscriptions is 6-10%." label="Churn Rate" />
                 </Label>
-                <Input type="number" step="0.1" value={plan.monthlyChurnRate} onChange={(e) => onUpdate(plan.id, { monthlyChurnRate: Number(e.target.value) })} className="h-8" />
+                <Input id={`plan-churn-${plan.id}`} type="number" step="0.1" inputMode="decimal" value={plan.monthlyChurnRate} onChange={(e) => onUpdate(plan.id, { monthlyChurnRate: Number(e.target.value) })} className="h-8" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">
+                <Label htmlFor={`plan-cac-${plan.id}`} className="text-xs">
                   CAC ($)
                   <InfoTooltip text="Customer Acquisition Cost — how much you spend (marketing, ads, sales) to acquire one subscriber. Used to calculate payback period: how many months of profit it takes to recover the acquisition cost. Lower CAC and higher LTV = better business model." label="CAC" />
                 </Label>
-                <Input type="number" step="0.01" value={plan.cac} onChange={(e) => onUpdate(plan.id, { cac: Number(e.target.value) })} className="h-8" title="Customer Acquisition Cost" />
+                <Input id={`plan-cac-${plan.id}`} type="number" step="0.01" inputMode="decimal" value={plan.cac} onChange={(e) => onUpdate(plan.id, { cac: Number(e.target.value) })} className="h-8" title="Customer Acquisition Cost" />
               </div>
             </div>
 
@@ -380,13 +385,14 @@ function PlanEditor({
                 <div key={item.skuId} className="flex items-center gap-2">
                   <span className="text-sm flex-1">{item.skuName}</span>
                   <div className="flex items-center gap-2">
-                    <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                    <Label htmlFor={`plan-item-qty-${plan.id}-${item.skuId}`} className="text-xs text-muted-foreground whitespace-nowrap">
                       packs/mo
                       <InfoTooltip text="How many packs of this product does each subscriber receive per month? For example, a 30-day supply = 1 pack/month. A 60-day supply = 0.5 packs/month. This directly affects COGS per subscriber." label="Packs per Month" />
                     </Label>
-                    <Input type="number" min={1} value={item.packsPerMonth} onChange={(e) => onUpdateItem(plan.id, item.skuId, { packsPerMonth: Math.max(1, Number(e.target.value)) })} className="h-7 w-20" />
+                    <Input id={`plan-item-qty-${plan.id}-${item.skuId}`} type="number" min={1} inputMode="decimal" value={item.packsPerMonth} onChange={(e) => onUpdateItem(plan.id, item.skuId, { packsPerMonth: Math.max(1, Number(e.target.value)) })} className="h-7 w-20" />
                   </div>
-                  <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => onRemoveItem(plan.id, item.skuId)}>
+                  <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => onRemoveItem(plan.id, item.skuId)}
+                    aria-label={`Remove SKU ${item.skuName} from plan ${plan.name || plan.id}`}>
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 </div>
@@ -396,7 +402,7 @@ function PlanEditor({
               {availableSkus.length > 0 && (
                 <div className="flex items-center gap-2 pt-1">
                   <Select value={selectedSkuId} onValueChange={setSelectedSkuId}>
-                    <SelectTrigger className="h-7 w-48 text-xs">
+                    <SelectTrigger className="h-7 w-48 text-xs" aria-label={`Select SKU to add to plan ${plan.name || plan.id}`}>
                       <SelectValue placeholder="Add SKU to plan..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -417,6 +423,7 @@ function PlanEditor({
                         setSelectedSkuId("");
                       }
                     }}
+                    aria-label={`Add selected SKU to plan ${plan.name || plan.id}`}
                   >
                     <Plus className="h-3 w-3 mr-1" /> Add
                   </Button>

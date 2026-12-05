@@ -97,6 +97,30 @@ describe("compact calculator links", () => {
   });
 });
 
+describe("default state values", () => {
+  it("has a clear sample retail price of 199.99", () => {
+    const state = createDefaultState();
+    expect(state.skus[0].retailPrice).toBe(199.99);
+  });
+
+  it("keeps all channels inactive by default", () => {
+    const state = createDefaultState();
+    expect(state.includeR).toBe(false);
+    expect(state.includeW).toBe(false);
+    expect(state.includeD).toBe(false);
+  });
+
+  it("migrates legacy state while preserving custom retailPrice", () => {
+    const legacy = {
+      schemaVersion: 1,
+      skus: [{ ...createDefaultState().skus[0], retailPrice: 89.99 }],
+      ingredients: createDefaultState().ingredients,
+    };
+    const migrated = migrateState(legacy);
+    expect(migrated.skus[0].retailPrice).toBe(89.99);
+  });
+});
+
 describe("nested assumption audit coverage", () => {
   it("records order, subscription-item, commission, and third-party edits", () => {
     const before = createDefaultState();

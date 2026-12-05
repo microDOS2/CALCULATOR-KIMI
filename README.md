@@ -18,6 +18,7 @@ The development server runs on port 3000.
 ```bash
 npm test              # Unit and financial regression tests
 npm run test:coverage # Coverage report
+npm run test:e2e      # Real browser, mobile, export, and accessibility workflows
 npm run lint          # ESLint
 npm run build         # TypeScript and production build
 npm run preview       # Serve the production build
@@ -35,7 +36,8 @@ Financial regression tests use independently calculated expected values. When ch
 - Retail, wholesale, and distributor customer payment terms control their respective cash receipts. Zero-day terms are collected in month one; other terms use whole-month delays.
 - COGS cash timing uses inventory lead time plus supplier payment terms.
 - Hourly payroll is converted to monthly cost as `hourly rate × hours/week × 52 / 12`.
-- Each subscription plan retains its own subscribers, price, growth, and churn in cash-flow projections.
+- Each subscription plan retains its own subscribers, price, growth, churn, and product COGS in cash-flow projections. Subscriber growth uses fractional expected values internally and whole subscribers for display.
+- Cash breakeven is the first month of the sustained positive ending-balance run through month 12; it is `N/A` if the year does not end in an uninterrupted positive run.
 - Override **gross** basis uses channel revenue. **Net** basis deducts COGS, not overhead or shipping.
 - The weight-based shipping table applies to **retail only**. Wholesale and distributor retain separate flat per-pack rates.
 
@@ -46,6 +48,10 @@ The application has no backend. Scenarios and autosaves are stored in the curren
 The URL hash contains the calculator state so a copied link can reproduce the model. Current links use JSONCrush and LZ-String compression and omit unchanged default templates. Existing `c~` and legacy links remain readable. Very large scenarios can still exceed practical URL limits; the application warns when it cannot safely update a share URL.
 
 **Share links contain business assumptions such as costs, prices, salaries, and commissions. Compression is not encryption. Share them only with intended recipients.** URL fragments are stored in browser history and anyone with the link can decode them.
+
+CSV and Excel exports include the summary plus PO line items, monthly cash flow, and active subscription projections. Excel places detailed projections on separate worksheets. Scenario labels are included in export filenames. CSV import accepts comma-, tab-, and semicolon-delimited content. Saving is blocked at 50 scenarios rather than silently removing older work.
+
+For browser tests, run `npx playwright install chromium` once before `npm run test:e2e`.
 
 ## Main source map
 

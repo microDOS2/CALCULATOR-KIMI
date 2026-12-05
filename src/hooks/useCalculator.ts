@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import type {
   CalculatorState,
   SKU,
@@ -114,7 +114,7 @@ export const createDefaultState = (): CalculatorState => {
         id: skuId1,
         name: "SKU-A",
         unitsPerPack: 10,
-        retailPrice: 57.5,
+        retailPrice: 199.99,
         mixR: 100,
         mixW: 0,
         mixD: 0,
@@ -399,6 +399,7 @@ export const migrateState = (raw: Partial<CalculatorState>): CalculatorState => 
 };
 
 const LS_KEY = "channel_calc_scenarios_v10";
+const MAX_SCENARIOS = 50;
 
 const loadScenarios = (): Scenario[] => {
   try {
@@ -554,7 +555,7 @@ export function useCalculator() {
         id,
         name: `SKU-${prev.skus.length + 1}`,
         unitsPerPack: 10,
-        retailPrice: 57.5,
+        retailPrice: 199.99,
         mixR: 100,
         mixW: 0,
         mixD: 0,
@@ -1312,22 +1313,64 @@ export function useCalculator() {
 
   // Scenarios
   const [scenarios, setScenarios] = useState<Scenario[]>(loadScenarios);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving'>('idle');
+  const lastSavedSnapshotRef = useRef<string | null>(null);
 
   const saveScenario = useCallback(
-    (label: string, note: string = "") => {
+    (label: string, note: string = ""): { success: boolean; message?: string } => {
+      if (saveStatus === 'saving') {
+        return { success: false, message: "Save already in progress." };
+      }
+
+      const trimmedLabel = label.trim();
+      const finalLabel = trimmedLabel || `Scenario ${new Date().toLocaleString()}`;
+      const finalNote = note.trim();
+      const snapshot = JSON.stringify(state);
+
+      // Reject exact duplicate rapid submissions
+      if (lastSavedSnapshotRef.current === snapshot) {
+        return { success: false, message: "This exact scenario was just saved." };
+      }
+
+      // Block at cap — never silently evict
+      if (scenarios.length >= MAX_SCENARIOS) {
+        return {
+          success: false,
+          message: `Scenario limit reached (${MAX_SCENARIOS}). Export or delete scenarios before saving new ones.`,
+        };
+      }
+
+      setSaveStatus('saving');
+
       const scenario: Scenario = {
         id: uid(),
         savedAt: new Date().toLocaleString(),
-        label: label.trim(),
-        note: note.trim(),
-        inputs: JSON.parse(JSON.stringify(state)),
+        label: finalLabel,
+        note: finalNote,
+        inputs: JSON.parse(snapshot),
       };
-      const next = [scenario, ...scenarios].slice(0, 50);
+
+      const next = [scenario, ...scenarios];
       const error = saveScenarios(next);
       setPersistenceError(error);
-      if (!error) setScenarios(next);
+
+      if (error) {
+        setSaveStatus('idle');
+        return { success: false, message: error };
+      }
+
+      setScenarios(next);
+      lastSavedSnapshotRef.current = snapshot;
+      setSaveStatus('idle');
+
+      // Clear duplicate guard after a short cooldown
+      setTimeout(() => {
+        lastSavedSnapshotRef.current = null;
+      }, 3000);
+
+      return { success: true };
     },
-    [state, scenarios]
+    [state, scenarios, saveStatus]
   );
 
   const loadScenario = useCallback((scenario: Scenario) => {
@@ -1419,6 +1462,7 @@ export function useCalculator() {
     removeOverride,
     updateOverride,
     scenarios,
+    saveStatus,
     saveScenario,
     loadScenario,
     deleteScenario,

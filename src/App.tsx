@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, useCallback } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCalculator } from "@/hooks/useCalculator";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Header } from "@/components/Header";
 import { SensitivityPanel } from "@/components/SensitivityPanel";
 import { RecoveryDialog } from "@/components/RecoveryDialog";
@@ -10,8 +11,10 @@ import { CostsTab } from "@/components/tabs/CostsTab";
 import { PackagingTab } from "@/components/tabs/PackagingTab";
 import { TutorialWalkthrough } from "@/components/TutorialWalkthrough";
 import { Toaster } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
 import { buildShareUrl } from "@/lib/share";
 import type { ShareLinkPreparation } from "@/lib/share";
+import { ChevronRight } from "lucide-react";
 
 const POTab = lazy(() => import("@/components/tabs/POTab").then((m) => ({ default: m.POTab })));
 const CommissionsTab = lazy(() => import("@/components/tabs/CommissionsTab").then((m) => ({ default: m.CommissionsTab })));
@@ -33,8 +36,76 @@ const AuditLogTab = lazy(() => import("@/components/tabs/AuditLogTab").then((m) 
 const MarketingTab = lazy(() => import("@/components/tabs/MarketingTab").then((m) => ({ default: m.MarketingTab })));
 const ShippingEmployeesTab = lazy(() => import("@/components/tabs/ShippingEmployeesTab").then((m) => ({ default: m.ShippingEmployeesTab })));
 
+const TAB_GROUPS = [
+  {
+    label: "Foundation",
+    tabs: [
+      { value: "product", label: "1 Product" },
+      { value: "packaging", label: "2 Packaging" },
+      { value: "costs", label: "3 Costs" },
+    ],
+  },
+  {
+    label: "Sales",
+    tabs: [
+      { value: "b2c", label: "4 B2C Sales" },
+      { value: "b2b", label: "5 B2B Sales" },
+    ],
+  },
+  {
+    label: "Operations",
+    tabs: [
+      { value: "po", label: "6 Orders" },
+      { value: "commissions", label: "7 Commissions" },
+      { value: "thirdparty", label: "8 Third Party" },
+      { value: "overrides", label: "9 Overrides" },
+      { value: "charts", label: "10 Charts" },
+    ],
+  },
+  {
+    label: "Dashboard & Tools",
+    tabs: [
+      { value: "dashboard", label: "11 Dashboard" },
+      { value: "goalseek", label: "12 Goal Seek" },
+      { value: "batch", label: "13 Batch" },
+    ],
+  },
+  {
+    label: "Forecasting",
+    tabs: [
+      { value: "subscriptions", label: "14 Subscriptions" },
+      { value: "cashflow", label: "15 Cash Flow" },
+      { value: "campaigns", label: "16 Campaigns" },
+    ],
+  },
+  {
+    label: "Management",
+    tabs: [
+      { value: "scenarios", label: "17 Scenarios" },
+      { value: "compare", label: "18 Compare" },
+      { value: "auditlog", label: "19 Audit Log" },
+    ],
+  },
+  {
+    label: "Outsourceable",
+    tabs: [
+      { value: "marketing", label: "20 Marketing" },
+      { value: "shipping", label: "21 Shipping" },
+    ],
+  },
+  {
+    label: "Action",
+    tabs: [
+      { value: "simulate", label: "● Simulate" },
+    ],
+  },
+];
+
+const ALL_TAB_VALUES = TAB_GROUPS.flatMap((g) => g.tabs.map((t) => t.value));
+
 function App() {
   const calc = useCalculator();
+  const isMobile = useIsMobile();
   const [activeTab, setActiveTab] = useState("product");
   const [simulateOpen, setSimulateOpen] = useState(false);
   const [cashFlowWeekly, setCashFlowWeekly] = useState(false);
@@ -60,12 +131,20 @@ function App() {
     return prepared;
   };
 
-  const handleTabChange = (value: string) => {
+  const handleTabChange = useCallback((value: string) => {
     setActiveTab(value);
     if (value === "simulate" && !calc.sensitivity.isActive) {
       calc.sensitivity.enable();
     }
-  };
+  }, [calc.sensitivity]);
+
+  const handleNextTab = useCallback(() => {
+    const idx = ALL_TAB_VALUES.indexOf(activeTab);
+    const next = ALL_TAB_VALUES[(idx + 1) % ALL_TAB_VALUES.length];
+    handleTabChange(next);
+  }, [activeTab, handleTabChange]);
+
+
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -143,7 +222,49 @@ function App() {
           </div>
         )}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6 !overflow-visible">
-          <TabsList className="w-full flex-wrap h-auto gap-1 bg-transparent !overflow-visible">
+          {/* Mobile Navigation — <768px */}
+          {isMobile && (
+            <div className="flex items-center gap-2 md:hidden">
+              <label htmlFor="mobile-tab-select" className="sr-only">Current view</label>
+              <select
+                id="mobile-tab-select"
+                aria-label="Current view"
+                value={activeTab}
+                onChange={(e) => handleTabChange(e.target.value)}
+                className="flex-1 min-h-[44px] rounded-lg border bg-white dark:bg-slate-900 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                style={{ minHeight: 44 }}
+              >
+                {TAB_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.tabs.map((tab) => (
+                      <option key={tab.value} value={tab.value}>
+                        {tab.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-[44px] px-3 shrink-0"
+                onClick={handleNextTab}
+                aria-label="Next view"
+                title={`Next: ${(() => {
+                  const idx = ALL_TAB_VALUES.indexOf(activeTab);
+                  const nextVal = ALL_TAB_VALUES[(idx + 1) % ALL_TAB_VALUES.length];
+                  const nextLabel = TAB_GROUPS.flatMap((g) => g.tabs).find((t) => t.value === nextVal)?.label ?? nextVal;
+                  return nextLabel;
+                })()}`}
+              >
+                Next <ChevronRight className="h-4 w-4 ml-0.5" />
+              </Button>
+            </div>
+          )}
+
+          {/* Desktop Tabs — >=768px */}
+          <TabsList className="hidden md:flex w-full flex-wrap h-auto gap-1 bg-transparent !overflow-visible">
             {/* Group 1: Foundation — Blue */}
             <TabsTrigger value="product" className="bg-blue-100/70 text-blue-800 hover:bg-blue-200 data-[state=active]:!bg-blue-300 data-[state=active]:!text-blue-950 dark:bg-blue-900/30 dark:text-blue-200 dark:hover:bg-blue-800/50 dark:data-[state=active]:!bg-blue-700 dark:data-[state=active]:!text-blue-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
               <span className="text-xs mr-1 font-bold opacity-70">1</span>Product
@@ -155,7 +276,7 @@ function App() {
               <span className="text-xs mr-1 font-bold opacity-70">3</span>Costs
             </TabsTrigger>
 
-            <div className="w-px h-5 bg-border/40 mx-0.5 hidden sm:block" />
+            <div className="w-px h-5 bg-border/40 mx-0.5 hidden md:block" />
 
             {/* Group 2: B2C Sales — Indigo */}
             <TabsTrigger value="b2c" className="bg-indigo-100/70 text-indigo-800 hover:bg-indigo-200 data-[state=active]:!bg-indigo-300 data-[state=active]:!text-indigo-950 dark:bg-indigo-900/30 dark:text-indigo-200 dark:hover:bg-indigo-800/50 dark:data-[state=active]:!bg-indigo-700 dark:data-[state=active]:!text-indigo-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
@@ -165,7 +286,7 @@ function App() {
               <span className="text-xs mr-1 font-bold opacity-70">5</span>B2B Sales
             </TabsTrigger>
 
-            <div className="w-px h-5 bg-border/40 mx-0.5 hidden sm:block" />
+            <div className="w-px h-5 bg-border/40 mx-0.5 hidden md:block" />
 
             {/* Group 3: Operations — Emerald */}
             <TabsTrigger value="po" className="bg-emerald-100/70 text-emerald-800 hover:bg-emerald-200 data-[state=active]:!bg-emerald-300 data-[state=active]:!text-emerald-950 dark:bg-emerald-900/30 dark:text-emerald-200 dark:hover:bg-emerald-800/50 dark:data-[state=active]:!bg-emerald-700 dark:data-[state=active]:!text-emerald-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
@@ -184,7 +305,7 @@ function App() {
               <span className="text-xs mr-1 font-bold opacity-70">10</span>Charts
             </TabsTrigger>
 
-            <div className="w-px h-5 bg-border/40 mx-0.5 hidden sm:block" />
+            <div className="w-px h-5 bg-border/40 mx-0.5 hidden md:block" />
 
             {/* Group 4: Dashboard & Power Tools — Violet */}
             <TabsTrigger value="dashboard" className="bg-violet-100/70 text-violet-800 hover:bg-violet-200 data-[state=active]:!bg-violet-300 data-[state=active]:!text-violet-950 dark:bg-violet-900/30 dark:text-violet-200 dark:hover:bg-violet-800/50 dark:data-[state=active]:!bg-violet-700 dark:data-[state=active]:!text-violet-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
@@ -197,7 +318,7 @@ function App() {
               <span className="text-xs mr-1 font-bold opacity-70">13</span>Batch
             </TabsTrigger>
 
-            <div className="w-px h-5 bg-border/40 mx-0.5 hidden sm:block" />
+            <div className="w-px h-5 bg-border/40 mx-0.5 hidden md:block" />
 
             {/* Group 5: Forecasting — Amber */}
             <TabsTrigger value="subscriptions" className="bg-amber-100/70 text-amber-800 hover:bg-amber-200 data-[state=active]:!bg-amber-300 data-[state=active]:!text-amber-950 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-800/50 dark:data-[state=active]:!bg-amber-700 dark:data-[state=active]:!text-amber-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
@@ -210,7 +331,7 @@ function App() {
               <span className="text-xs mr-1 font-bold opacity-70">16</span>Campaigns
             </TabsTrigger>
 
-            <div className="w-px h-5 bg-border/40 mx-0.5 hidden sm:block" />
+            <div className="w-px h-5 bg-border/40 mx-0.5 hidden md:block" />
 
             {/* Group 6: Management — Slate */}
             <TabsTrigger value="scenarios" className="bg-slate-100/70 text-slate-800 hover:bg-slate-200 data-[state=active]:!bg-slate-300 data-[state=active]:!text-slate-950 dark:bg-slate-900/30 dark:text-slate-200 dark:hover:bg-slate-800/50 dark:data-[state=active]:!bg-slate-700 dark:data-[state=active]:!text-slate-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
@@ -223,7 +344,7 @@ function App() {
               <span className="text-xs mr-1 font-bold opacity-70">19</span>Audit Log
             </TabsTrigger>
 
-            <div className="w-px h-5 bg-border/40 mx-0.5 hidden sm:block" />
+            <div className="w-px h-5 bg-border/40 mx-0.5 hidden md:block" />
 
             {/* Group 7: Outsourceable Cost Centers */}
             <TabsTrigger value="marketing" className="bg-pink-100/70 text-pink-800 hover:bg-pink-200 data-[state=active]:!bg-pink-300 data-[state=active]:!text-pink-950 dark:bg-pink-900/30 dark:text-pink-200 dark:hover:bg-pink-800/50 dark:data-[state=active]:!bg-pink-700 dark:data-[state=active]:!text-pink-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
@@ -233,7 +354,7 @@ function App() {
               <span className="text-xs mr-1 font-bold opacity-70">21</span>Shipping
             </TabsTrigger>
 
-            <div className="w-px h-5 bg-border/40 mx-0.5 hidden sm:block" />
+            <div className="w-px h-5 bg-border/40 mx-0.5 hidden md:block" />
 
             {/* Simulate — Special Rose (Action Tab) */}
             <TabsTrigger value="simulate" className="bg-rose-100/70 text-rose-800 hover:bg-rose-200 data-[state=active]:!bg-rose-300 data-[state=active]:!text-rose-950 dark:bg-rose-900/30 dark:text-rose-200 dark:hover:bg-rose-800/50 dark:data-[state=active]:!bg-rose-700 dark:data-[state=active]:!text-rose-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm ring-1 ring-rose-300/50">

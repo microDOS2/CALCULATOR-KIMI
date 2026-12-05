@@ -81,6 +81,9 @@ export function ScenariosTab({ scenarios, onLoad, onDelete, onClear }: Scenarios
               <div className="flex items-center gap-2 flex-wrap">
                 <CardTitle className="text-base">
                   Saved Scenarios
+                  <span className={`ml-2 text-xs px-1.5 py-0.5 rounded font-medium ${scenarios.length >= 50 ? "bg-red-100 text-red-700" : scenarios.length >= 40 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
+                    {scenarios.length} / 50
+                  </span>
                   <InfoTooltip text="Scenarios let you save a complete snapshot of your entire calculator configuration. Export as .channelcalc files to share or backup. Import .channelcalc files to restore a scenario from a file. Files are plain JSON — you can inspect them in any text editor." label="Scenarios" />
                 </CardTitle>
               </div>
@@ -90,6 +93,9 @@ export function ScenariosTab({ scenarios, onLoad, onDelete, onClear }: Scenarios
               </div>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">Save complete calculator snapshots. Export as .channelcalc files. Import from files. Stored locally in your browser.</p>
+            {scenarios.length >= 50 && (
+              <p className="text-xs text-red-600 font-medium mt-1">Scenario limit reached. Export or delete scenarios before saving new ones.</p>
+            )}
           </div>
         </CardHeader>
       </Card>

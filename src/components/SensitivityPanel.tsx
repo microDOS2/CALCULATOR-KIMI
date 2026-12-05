@@ -22,6 +22,7 @@ interface SensitivityPanelProps {
 }
 
 export function SensitivityPanel({
+  baseState,
   baseResult,
   shadowState,
   shadowResult,
@@ -34,7 +35,9 @@ export function SensitivityPanel({
   onApply,
 }: SensitivityPanelProps) {
   const firstSku = shadowState.skus[0];
+  const baseFirstSku = baseState.skus[0];
   const firstPlan = shadowState.subscriptionPlans[0];
+  const baseFirstPlan = baseState.subscriptionPlans[0];
 
   const b = baseResult;
   const s = shadowResult;
@@ -156,7 +159,7 @@ export function SensitivityPanel({
                 tooltip="The consumer-facing price for one pack. Adjusting this ripples through wholesale and distributor pricing via your discount tiers."
                 value={firstSku.retailPrice}
                 min={1}
-                max={firstSku.retailPrice * 3}
+                max={(baseFirstSku?.retailPrice ?? firstSku.retailPrice) * 3}
                 step={0.5}
                 unit="$"
                 onChange={(v) => onUpdateSku(firstSku.id, { retailPrice: v })}
@@ -195,7 +198,7 @@ export function SensitivityPanel({
                 tooltip="How many units (e.g., pills, items) go into each retail pack. More units = lower packaging cost per unit but higher pack price."
                 value={firstSku.unitsPerPack}
                 min={1}
-                max={firstSku.unitsPerPack * 4}
+                max={(baseFirstSku?.unitsPerPack ?? firstSku.unitsPerPack) * 4}
                 step={1}
                 unit="units"
                 onChange={(v) => onUpdateSku(firstSku.id, { unitsPerPack: Math.max(1, Math.round(v)) })}
@@ -207,7 +210,7 @@ export function SensitivityPanel({
                 tooltip="Forecast monthly sales volume. Higher volume spreads fixed overhead across more units, lowering per-pack overhead cost."
                 value={shadowState.monthlyVolumes[0].qty}
                 min={0}
-                max={shadowState.monthlyVolumes[0].qty * 5}
+                max={(baseState.monthlyVolumes[0]?.qty ?? shadowState.monthlyVolumes[0].qty) * 5}
                 step={100}
                 unit="packs"
                 onChange={(v) => {
@@ -267,7 +270,7 @@ export function SensitivityPanel({
                 tooltip="What subscribers pay per month. Higher price = more MRR per subscriber but may reduce conversion and increase churn."
                 value={firstPlan.monthlyPrice}
                 min={5}
-                max={firstPlan.monthlyPrice * 3}
+                max={(baseFirstPlan?.monthlyPrice ?? firstPlan.monthlyPrice) * 3}
                 step={1}
                 unit="$"
                 onChange={(v) => onUpdatePlan(firstPlan.id, { monthlyPrice: v })}

@@ -21,6 +21,7 @@ interface SimulateTabProps {
 }
 
 export function SimulateTab({
+  baseState,
   baseResult,
   shadowState,
   shadowResult,
@@ -31,9 +32,37 @@ export function SimulateTab({
   onApply,
 }: SimulateTabProps) {
   const activeSku = shadowState.skus[0];
+  const baseActiveSku = baseState.skus[0];
 
   const b = baseResult;
   const s = shadowResult;
+
+  const formatDelta = (base: number, shadow: number, unit: string): { text: string; pctText: string; color: string; Icon: React.ElementType } => {
+    const diff = shadow - base;
+    const isUp = diff > 0.001;
+    const isDown = diff < -0.001;
+    const Icon = isUp ? ArrowUp : isDown ? ArrowDown : Minus;
+    const color = isUp ? "text-green-600" : isDown ? "text-red-500" : "text-muted-foreground";
+
+    const diffIsFinite = Number.isFinite(diff);
+    const canCalculatePercentage = Number.isFinite(base) && base !== 0 && diffIsFinite;
+    const pctText = canCalculatePercentage
+      ? `(${isUp ? "+" : isDown ? "−" : ""}${((diff / Math.abs(base)) * 100).toFixed(1)}%)`
+      : "(N/A)";
+
+    let text = "N/A";
+    if (diffIsFinite) {
+      if (unit === "$") {
+        text = money3(Math.abs(diff));
+      } else if (unit === "%") {
+        text = `${Math.abs(diff).toFixed(1)}%`;
+      } else {
+        text = Math.abs(diff).toFixed(1);
+      }
+    }
+
+    return { text, pctText, color, Icon };
+  };
 
   const DeltaCard = ({
     label,
@@ -41,30 +70,34 @@ export function SimulateTab({
     shadow,
     unit,
     formula,
+    dataCalcKey,
   }: {
     label: string;
     base: number;
     shadow: number;
     unit: string;
     formula: string;
+    dataCalcKey?: string;
   }) => {
-    const diff = shadow - base;
-    const pctChange = base !== 0 ? ((diff / Math.abs(base)) * 100).toFixed(1) : "0.0";
-    const isUp = diff > 0.001;
-    const isDown = diff < -0.001;
-    const Icon = isUp ? ArrowUp : isDown ? ArrowDown : Minus;
-    const color = isUp ? "text-green-600" : isDown ? "text-red-500" : "text-muted-foreground";
+    const { text, pctText, color, Icon } = formatDelta(base, shadow, unit);
+
+    const shadowValue = unit === "$"
+      ? money3(shadow)
+      : unit === "%"
+      ? pct(shadow / 100)
+      : isFinite(shadow)
+      ? Math.ceil(shadow).toLocaleString()
+      : "—";
 
     return (
       <FormulaTooltip label={label} formula={formula}>
         <Card className="cursor-help">
           <CardContent className="p-3">
             <div className="text-xs text-muted-foreground">{label}</div>
-            <div className="text-lg font-bold tabular-nums">{unit === "$" ? money3(shadow) : unit === "%" ? pct(shadow / 100) : Math.ceil(shadow).toLocaleString()}</div>
+            <div className="text-lg font-bold tabular-nums" data-calc-key={dataCalcKey}>{shadowValue}</div>
             <div className={`text-xs flex items-center gap-0.5 ${color}`}>
               <Icon className="h-3 w-3" />
-              {unit === "$" ? money3(Math.abs(diff)) : Math.abs(diff).toFixed(1)}
-              {unit} ({pctChange}%)
+              {text} {pctText}
             </div>
           </CardContent>
         </Card>
@@ -140,18 +173,18 @@ export function SimulateTab({
 
       {/* Big Results Dashboard */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-        <DeltaCard label="Revenue / Pack" base={b.brev} shadow={s.brev} unit="$" formula={`Base: ${money3(b.brev)} → Shadow: ${money3(s.brev)}`} />
-        <DeltaCard label="Gross Profit / Pack" base={b.bgpp} shadow={s.bgpp} unit="$" formula={`Base: ${money3(b.bgpp)} → Shadow: ${money3(s.bgpp)}`} />
-        <DeltaCard label="Gross Margin" base={b.bgmp * 100} shadow={s.bgmp * 100} unit="%" formula={`Base: ${pct(b.bgmp)} → Shadow: ${pct(s.bgmp)}`} />
-        <DeltaCard label="Operating Profit / Pack" base={b.bopp} shadow={s.bopp} unit="$" formula={`Base: ${money3(b.bopp)} → Shadow: ${money3(s.bopp)}`} />
-        <DeltaCard label="Break-Even Packs" base={b.beUnitsB} shadow={s.beUnitsB} unit="" formula={`Base: ${isFinite(b.beUnitsB) ? Math.ceil(b.beUnitsB).toLocaleString() : "N/A"} → Shadow: ${isFinite(s.beUnitsB) ? Math.ceil(s.beUnitsB).toLocaleString() : "N/A"}`} />
-        <DeltaCard label="Operating Margin" base={b.bomp * 100} shadow={s.bomp * 100} unit="%" formula={`Base: ${pct(b.bomp)} → Shadow: ${pct(s.bomp)}`} />
-        <DeltaCard label="Retail Margin" base={b.retail.om * 100} shadow={s.retail.om * 100} unit="%" formula={`Base: ${pct(b.retail.om)} → Shadow: ${pct(s.retail.om)}`} />
-        <DeltaCard label="Wholesale Margin" base={b.wholesale.om * 100} shadow={s.wholesale.om * 100} unit="%" formula={`Base: ${pct(b.wholesale.om)} → Shadow: ${pct(s.wholesale.om)}`} />
-        <DeltaCard label="Distributor Margin" base={b.distributor.om * 100} shadow={s.distributor.om * 100} unit="%" formula={`Base: ${pct(b.distributor.om)} → Shadow: ${pct(s.distributor.om)}`} />
-        <DeltaCard label="MRR" base={b.subscriptionSummary.totalMRR} shadow={s.subscriptionSummary.totalMRR} unit="$" formula={`Base: ${money3(b.subscriptionSummary.totalMRR)} → Shadow: ${money3(s.subscriptionSummary.totalMRR)}`} />
-        <DeltaCard label="ARR" base={b.subscriptionSummary.totalARR} shadow={s.subscriptionSummary.totalARR} unit="$" formula={`Base: ${money3(b.subscriptionSummary.totalARR)} → Shadow: ${money3(s.subscriptionSummary.totalARR)}`} />
-        <DeltaCard label="12-Mo Profit" base={b.subscriptionSummary.combinedAnnualProfit} shadow={s.subscriptionSummary.combinedAnnualProfit} unit="$" formula={`Base: ${money3(b.subscriptionSummary.combinedAnnualProfit)} → Shadow: ${money3(s.subscriptionSummary.combinedAnnualProfit)}`} />
+        <DeltaCard label="Revenue / Pack" base={b.brev} shadow={s.brev} unit="$" formula={`Base: ${money3(b.brev)} → Shadow: ${money3(s.brev)}`} dataCalcKey="sim-revenue-per-pack" />
+        <DeltaCard label="Gross Profit / Pack" base={b.bgpp} shadow={s.bgpp} unit="$" formula={`Base: ${money3(b.bgpp)} → Shadow: ${money3(s.bgpp)}`} dataCalcKey="sim-gross-profit-per-pack" />
+        <DeltaCard label="Gross Margin" base={b.bgmp * 100} shadow={s.bgmp * 100} unit="%" formula={`Base: ${pct(b.bgmp)} → Shadow: ${pct(s.bgmp)}`} dataCalcKey="sim-gross-margin" />
+        <DeltaCard label="Operating Profit / Pack" base={b.bopp} shadow={s.bopp} unit="$" formula={`Base: ${money3(b.bopp)} → Shadow: ${money3(s.bopp)}`} dataCalcKey="sim-operating-profit-per-pack" />
+        <DeltaCard label="Break-Even Packs" base={b.beUnitsB} shadow={s.beUnitsB} unit="" formula={`Base: ${isFinite(b.beUnitsB) ? Math.ceil(b.beUnitsB).toLocaleString() : "N/A"} → Shadow: ${isFinite(s.beUnitsB) ? Math.ceil(s.beUnitsB).toLocaleString() : "N/A"}`} dataCalcKey="sim-break-even-packs" />
+        <DeltaCard label="Operating Margin" base={b.bomp * 100} shadow={s.bomp * 100} unit="%" formula={`Base: ${pct(b.bomp)} → Shadow: ${pct(s.bomp)}`} dataCalcKey="sim-operating-margin" />
+        <DeltaCard label="Retail Margin" base={b.retail.om * 100} shadow={s.retail.om * 100} unit="%" formula={`Base: ${pct(b.retail.om)} → Shadow: ${pct(s.retail.om)}`} dataCalcKey="sim-retail-margin" />
+        <DeltaCard label="Wholesale Margin" base={b.wholesale.om * 100} shadow={s.wholesale.om * 100} unit="%" formula={`Base: ${pct(b.wholesale.om)} → Shadow: ${pct(s.wholesale.om)}`} dataCalcKey="sim-wholesale-margin" />
+        <DeltaCard label="Distributor Margin" base={b.distributor.om * 100} shadow={s.distributor.om * 100} unit="%" formula={`Base: ${pct(b.distributor.om)} → Shadow: ${pct(s.distributor.om)}`} dataCalcKey="sim-distributor-margin" />
+        <DeltaCard label="MRR" base={b.subscriptionSummary.totalMRR} shadow={s.subscriptionSummary.totalMRR} unit="$" formula={`Base: ${money3(b.subscriptionSummary.totalMRR)} → Shadow: ${money3(s.subscriptionSummary.totalMRR)}`} dataCalcKey="sim-mrr" />
+        <DeltaCard label="ARR" base={b.subscriptionSummary.totalARR} shadow={s.subscriptionSummary.totalARR} unit="$" formula={`Base: ${money3(b.subscriptionSummary.totalARR)} → Shadow: ${money3(s.subscriptionSummary.totalARR)}`} dataCalcKey="sim-arr" />
+        <DeltaCard label="12-Mo Profit" base={b.subscriptionSummary.combinedAnnualProfit} shadow={s.subscriptionSummary.combinedAnnualProfit} unit="$" formula={`Base: ${money3(b.subscriptionSummary.combinedAnnualProfit)} → Shadow: ${money3(s.subscriptionSummary.combinedAnnualProfit)}`} dataCalcKey="sim-12mo-profit" />
       </div>
 
       {/* Sliders */}
@@ -169,7 +202,7 @@ export function SimulateTab({
                   tooltip="Consumer-facing price per pack. Ripples through wholesale and distributor pricing via your discount tiers."
                   value={activeSku.retailPrice}
                   min={1}
-                  max={activeSku.retailPrice * 3}
+                  max={(baseActiveSku?.retailPrice ?? activeSku.retailPrice) * 3}
                   step={0.5}
                   unit="$"
                   onChange={(v) => onUpdateSku(activeSku.id, { retailPrice: v })}
@@ -180,7 +213,7 @@ export function SimulateTab({
                   tooltip="Units per pack affects packaging cost per unit and total pack economics."
                   value={activeSku.unitsPerPack}
                   min={1}
-                  max={activeSku.unitsPerPack * 4}
+                  max={(baseActiveSku?.unitsPerPack ?? activeSku.unitsPerPack) * 4}
                   step={1}
                   unit="units"
                   onChange={(v) => onUpdateSku(activeSku.id, { unitsPerPack: Math.max(1, Math.round(v)) })}
@@ -227,7 +260,7 @@ export function SimulateTab({
                   tooltip="Forecast monthly sales. Higher volume spreads fixed overhead across more units."
                   value={mv.qty}
                   min={0}
-                  max={mv.qty * 5}
+                  max={(baseState.monthlyVolumes.find((bm) => bm.skuId === mv.skuId)?.qty ?? mv.qty) * 5}
                   step={100}
                   unit="packs"
                   onChange={(v) => {
@@ -290,7 +323,7 @@ export function SimulateTab({
                   tooltip="Subscriber monthly payment. Higher = more MRR but may hurt conversion."
                   value={plan.monthlyPrice}
                   min={5}
-                  max={plan.monthlyPrice * 3}
+                  max={(baseState.subscriptionPlans.find((bp) => bp.id === plan.id)?.monthlyPrice ?? plan.monthlyPrice) * 3}
                   step={1}
                   unit="$"
                   onChange={(v) => onUpdatePlan(plan.id, { monthlyPrice: v })}
@@ -301,7 +334,7 @@ export function SimulateTab({
                   tooltip="Initial subscriber count. The foundation all growth and churn is applied to."
                   value={plan.startingSubscribers}
                   min={0}
-                  max={plan.startingSubscribers * 5}
+                  max={(baseState.subscriptionPlans.find((bp) => bp.id === plan.id)?.startingSubscribers ?? plan.startingSubscribers) * 5}
                   step={10}
                   unit="subs"
                   onChange={(v) => onUpdatePlan(plan.id, { startingSubscribers: Math.max(0, Math.round(v)) })}

@@ -62,6 +62,7 @@ export function ShippingEmployeesTab({
           <Switch
             checked={enabled}
             onCheckedChange={(v) => updateState({ shippingEmployeesEnabled: v })}
+            aria-label="Toggle in-house shipping versus outsourced"
           />
           <Label className="text-sm font-medium cursor-pointer">
             {enabled ? "In-House Shipping" : "Outsourced (Use Third Party)"}
@@ -107,10 +108,12 @@ export function ShippingEmployeesTab({
                   <div className="relative">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
                     <Input
+                      id="ship-emp-retail"
                       type="number"
                       step="0.01"
+                      inputMode="decimal"
                       value={state.shippingPerPack}
-                      onChange={(e) => updateState({ shippingPerPack: Number(e.target.value) })}
+                      onChange={(e) => updateState({ shippingPerPack: Math.max(0, Number(e.target.value)) })}
                       className="pl-5 h-9 font-bold text-indigo-700"
                       placeholder="0.00"
                     />
@@ -127,10 +130,12 @@ export function ShippingEmployeesTab({
                   <div className="relative">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
                     <Input
+                      id="ship-emp-wholesale"
                       type="number"
                       step="0.01"
+                      inputMode="decimal"
                       value={state.shippingPerPackW}
-                      onChange={(e) => updateState({ shippingPerPackW: Number(e.target.value) })}
+                      onChange={(e) => updateState({ shippingPerPackW: Math.max(0, Number(e.target.value)) })}
                       className="pl-5 h-9 font-bold text-teal-700"
                       placeholder="Enter cost..."
                     />
@@ -153,10 +158,12 @@ export function ShippingEmployeesTab({
                   <div className="relative">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
                     <Input
+                      id="ship-emp-distributor"
                       type="number"
                       step="0.01"
+                      inputMode="decimal"
                       value={state.shippingPerPackD}
-                      onChange={(e) => updateState({ shippingPerPackD: Number(e.target.value) })}
+                      onChange={(e) => updateState({ shippingPerPackD: Math.max(0, Number(e.target.value)) })}
                       className="pl-5 h-9 font-bold text-teal-800"
                       placeholder="Enter cost..."
                     />
@@ -178,6 +185,7 @@ export function ShippingEmployeesTab({
                     checked={state.includeShip}
                     onCheckedChange={(v) => updateState({ includeShip: !!v })}
                     className="data-[state=checked]:bg-green-600"
+                    aria-label="Include shipping in COGS"
                   />
                   <span className={state.includeShip ? "text-green-700 font-medium" : "text-red-600 font-medium"}>
                     {state.includeShip ? "Shipping in COGS" : "Shipping not in COGS"}
@@ -277,7 +285,7 @@ export function ShippingEmployeesTab({
                 const newMaterials: ShippingMaterial[] = rows.map((r) => ({
                   id: uid(),
                   name: r.name || "Imported Material",
-                  costPerPack: parseFloat(r.costPerPack) || 0,
+                  costPerPack: Math.max(0, parseFloat(r.costPerPack) || 0),
                 }));
                 updateState({ shippingMaterials: [...state.shippingMaterials, ...newMaterials] });
               }}
@@ -297,24 +305,30 @@ export function ShippingEmployeesTab({
                   <CardContent className="p-3 space-y-2">
                     <div className="flex items-center gap-2">
                       <Input
+                        id={`mat-name-${mat.id}`}
                         value={mat.name}
                         onChange={(e) => updateShippingMaterial(mat.id, { name: e.target.value })}
                         placeholder="Material name"
                         className="h-8 flex-1"
+                        aria-label={`Shipping material name for ${mat.name || 'new material'}`}
                       />
-                      <Button size="sm" variant="ghost" className="text-destructive h-8 w-8 p-0" onClick={() => removeShippingMaterial(mat.id)}>
+                      <Button size="sm" variant="ghost" className="text-destructive h-8 w-8 p-0" onClick={() => removeShippingMaterial(mat.id)}
+                        aria-label={`Remove shipping material ${mat.name || mat.id}`}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">$</span>
                       <Input
+                        id={`mat-cost-${mat.id}`}
                         type="number"
                         step="0.01"
+                        inputMode="decimal"
                         value={mat.costPerPack}
-                        onChange={(e) => updateShippingMaterial(mat.id, { costPerPack: Number(e.target.value) })}
+                        onChange={(e) => updateShippingMaterial(mat.id, { costPerPack: Math.max(0, Number(e.target.value)) })}
                         placeholder="0.00"
                         className="h-8 flex-1"
+                        aria-label={`Cost per pack for shipping material ${mat.name || 'new material'}`}
                       />
                       <span className="text-xs text-muted-foreground">/pack</span>
                     </div>
@@ -387,10 +401,10 @@ export function ShippingEmployeesTab({
                 name: r.name || "Imported Employee",
                 title: r.title || "",
                 isHourly: r.isHourly?.toLowerCase() === "true" || r.isHourly === "1",
-                salary: parseFloat(r.salary) || 0,
-                hourlyRate: parseFloat(r.hourlyRate) || 0,
-                hoursPerWeek: parseFloat(r.hoursPerWeek) || 40,
-                perItemBonus: parseFloat(r.perItemBonus) || 0,
+                salary: Math.max(0, parseFloat(r.salary) || 0),
+                hourlyRate: Math.max(0, parseFloat(r.hourlyRate) || 0),
+                hoursPerWeek: Math.max(0, parseFloat(r.hoursPerWeek) || 40),
+                perItemBonus: Math.max(0, parseFloat(r.perItemBonus) || 0),
                 perItemBonusEnabled: r.perItemBonusEnabled?.toLowerCase() === "true" || r.perItemBonusEnabled === "1",
               }));
               updateState({ shippingEmployees: [...state.shippingEmployees, ...newEmployees] });
@@ -415,15 +429,17 @@ export function ShippingEmployeesTab({
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div className="relative">
                       <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">NAME</span>
-                      <Input value={emp.name} onChange={(e) => updateShippingEmployee(emp.id, { name: e.target.value })} className="pt-5" placeholder="Employee Name" title="Employee's full name" />
+                      <Input id={`emp-name-${emp.id}`} value={emp.name} onChange={(e) => updateShippingEmployee(emp.id, { name: e.target.value })} className="pt-5" placeholder="Employee Name" title="Employee's full name"
+                        aria-label={`Employee name for ${emp.name || 'new employee'}`} />
                     </div>
                     <div className="relative">
                       <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">ROLE / TITLE</span>
-                      <Input value={emp.title} onChange={(e) => updateShippingEmployee(emp.id, { title: e.target.value })} className="pt-5" placeholder="e.g. Warehouse Lead" title="Job role: Warehouse Lead, Packer, Fulfillment Coordinator, Shipping Manager, etc." />
+                      <Input id={`emp-title-${emp.id}`} value={emp.title} onChange={(e) => updateShippingEmployee(emp.id, { title: e.target.value })} className="pt-5" placeholder="e.g. Warehouse Lead" title="Job role: Warehouse Lead, Packer, Fulfillment Coordinator, Shipping Manager, etc."
+                        aria-label={`Employee title for ${emp.name || 'new employee'}`} />
                     </div>
                     <div className="flex items-center gap-3">
                       <Label className="flex items-center gap-2 text-xs cursor-pointer">
-                        <Switch checked={emp.isHourly} onCheckedChange={(v) => updateShippingEmployee(emp.id, { isHourly: v })} />
+                        <Switch checked={emp.isHourly} onCheckedChange={(v) => updateShippingEmployee(emp.id, { isHourly: v })} aria-label={`Toggle hourly versus salary for ${emp.name || 'new employee'}`} />
                         <span className={emp.isHourly ? "font-medium text-cyan-700" : "text-muted-foreground"}>
                           {emp.isHourly ? "Hourly" : "Salary"}
                         </span>
@@ -436,7 +452,8 @@ export function ShippingEmployeesTab({
                         {emp.isHourly && <span className="text-[10px] ml-1">(computed)</span>}
                         <InfoTooltip text={`${emp.isHourly ? `Hourly rate x ${emp.hoursPerWeek} hrs/week x 52 weeks / 12 months = ${money(computedMonthly)}/mo` : `Fixed monthly salary = ${money(emp.salary)}/mo`}. Annual: ${money(computedMonthly * 12)}`} label="Monthly Cost" />
                       </div>
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeShippingEmployee(emp.id)}>
+                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeShippingEmployee(emp.id)}
+                        aria-label={`Remove employee ${emp.name || emp.id}`}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -449,7 +466,8 @@ export function ShippingEmployeesTab({
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">BASE SALARY/MO</span>
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
-                          <Input type="number" step="100" value={emp.salary} onChange={(e) => updateShippingEmployee(emp.id, { salary: Number(e.target.value) })} className="pl-5 pt-5" placeholder="0" title="Fixed monthly base salary before taxes. Paid regardless of shipment volume." />
+                          <Input id={`emp-salary-${emp.id}`} type="number" step="100" inputMode="decimal" value={emp.salary} onChange={(e) => updateShippingEmployee(emp.id, { salary: Math.max(0, Number(e.target.value)) })} className="pl-5 pt-5" placeholder="0" title="Fixed monthly base salary before taxes. Paid regardless of shipment volume."
+                            aria-label={`Base monthly salary for ${emp.name || 'new employee'}`} />
                         </div>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground pt-5">
@@ -462,12 +480,14 @@ export function ShippingEmployeesTab({
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">HOURLY RATE</span>
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
-                          <Input type="number" step="0.50" value={emp.hourlyRate} onChange={(e) => updateShippingEmployee(emp.id, { hourlyRate: Number(e.target.value) })} className="pl-5 pt-5" placeholder="0.00" title="Hourly wage rate before taxes" />
+                          <Input id={`emp-hourly-${emp.id}`} type="number" step="0.50" inputMode="decimal" value={emp.hourlyRate} onChange={(e) => updateShippingEmployee(emp.id, { hourlyRate: Math.max(0, Number(e.target.value)) })} className="pl-5 pt-5" placeholder="0.00" title="Hourly wage rate before taxes"
+                            aria-label={`Hourly rate for ${emp.name || 'new employee'}`} />
                         </div>
                       </div>
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">HOURS/WEEK</span>
-                        <Input type="number" step="1" value={emp.hoursPerWeek} onChange={(e) => updateShippingEmployee(emp.id, { hoursPerWeek: Number(e.target.value) })} className="pt-5" placeholder="40" title="Average hours worked per week" />
+                        <Input id={`emp-hours-${emp.id}`} type="number" step="1" inputMode="decimal" value={emp.hoursPerWeek} onChange={(e) => updateShippingEmployee(emp.id, { hoursPerWeek: Math.max(0, Number(e.target.value)) })} className="pt-5" placeholder="40" title="Average hours worked per week"
+                          aria-label={`Hours per week for ${emp.name || 'new employee'}`} />
                       </div>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground pt-5">
                         Computed: <span className="font-medium text-cyan-700">{money(computedMonthly)}/mo</span>
@@ -483,6 +503,7 @@ export function ShippingEmployeesTab({
                         checked={emp.perItemBonusEnabled}
                         onCheckedChange={(v) => updateShippingEmployee(emp.id, { perItemBonusEnabled: !!v })}
                         className="data-[state=checked]:bg-cyan-600"
+                        aria-label={`Enable production bonus for ${emp.name || 'new employee'}`}
                       />
                       <Label className="text-xs font-medium cursor-pointer flex items-center gap-1">
                         <PackageCheck className="h-3.5 w-3.5" />
@@ -494,12 +515,15 @@ export function ShippingEmployeesTab({
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-muted-foreground">$</span>
                         <Input
+                          id={`emp-bonus-${emp.id}`}
                           type="number"
                           step="0.01"
+                          inputMode="decimal"
                           value={emp.perItemBonus}
-                          onChange={(e) => updateShippingEmployee(emp.id, { perItemBonus: Number(e.target.value) })}
+                          onChange={(e) => updateShippingEmployee(emp.id, { perItemBonus: Math.max(0, Number(e.target.value)) })}
                           className="w-24 h-8"
                           placeholder="0.00"
+                          aria-label={`Per pack production bonus for ${emp.name || 'new employee'}`}
                         />
                         <span className="text-xs text-muted-foreground">per pack</span>
                         <InfoTooltip text="This is a variable bonus paid per pack shipped. If a pack ships through any channel, this employee earns the bonus. This is separate from their fixed base salary." label="Per-Item Bonus" />
@@ -508,8 +532,8 @@ export function ShippingEmployeesTab({
                   </div>
                 </CardContent>
               </Card>
-            )}
-          )}
+            );
+            })}
           </div>
 
           {/* Cost Summary */}

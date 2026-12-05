@@ -299,7 +299,8 @@ export function AssumptionsAuditTrail({ state, result }: AssumptionsAuditTrailPr
                 <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                   {category}
                 </h4>
-                <div className="rounded-lg border overflow-x-auto">
+                {/* Desktop table */}
+                <div className="hidden sm:block rounded-lg border overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -318,6 +319,19 @@ export function AssumptionsAuditTrail({ state, result }: AssumptionsAuditTrailPr
                       ))}
                     </TableBody>
                   </Table>
+                </div>
+                {/* Mobile cards */}
+                <div className="sm:hidden space-y-2">
+                  {catRows.map((row, i) => (
+                    <div
+                      key={`${category}-${i}-mobile`}
+                      className="rounded-lg border bg-white dark:bg-slate-950 p-3 space-y-1.5"
+                    >
+                      <div className="text-xs font-medium leading-snug">{row.assumption}</div>
+                      <div className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">{row.value}</div>
+                      <div className="text-[11px] text-muted-foreground leading-snug">{row.impact}</div>
+                    </div>
+                  ))}
                 </div>
               </div>
             );

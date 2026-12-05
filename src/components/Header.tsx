@@ -24,7 +24,7 @@ import { FeatureList } from "@/components/FeatureList";
 import { TutorialButton } from "@/components/TutorialWalkthrough";
 
 interface HeaderProps {
-  onSaveScenario: (label: string, note?: string) => void;
+  onSaveScenario: (label: string, note?: string) => { success: boolean; message?: string };
   onReset: () => void;
   onPrepareShareUrl: () => ShareLinkPreparation;
   result: CalculationResult;
@@ -44,13 +44,22 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [sharePending, setSharePending] = useState(false);
   const [manualShareUrl, setManualShareUrl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const shareLinkInputRef = useRef<HTMLInputElement>(null);
 
   const handleSaveScenario = () => {
-    onSaveScenario(label, note);
-    setLabel("");
-    setNote("");
+    if (saving) return;
+    setSaving(true);
+    const result = onSaveScenario(label, note);
+    if (!result.success) {
+      toast.warning(result.message || "Could not save scenario");
+    } else {
+      toast.success("Scenario saved");
+      setLabel("");
+      setNote("");
+    }
     setMobileToolsOpen(false);
+    setTimeout(() => setSaving(false), 800);
   };
 
   const handleShare = async () => {
@@ -148,7 +157,7 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
               title="Optional notes"
             />
           </div>
-          <Button size="sm" onClick={handleSaveScenario} className="shrink-0 h-8 bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400 shadow-sm" title="Save scenario">
+          <Button size="sm" onClick={handleSaveScenario} disabled={saving} className="shrink-0 h-8 bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400 shadow-sm" title="Save scenario">
             <Save className="h-4 w-4 text-green-600" />
           </Button>
           <DropdownMenu>
@@ -185,7 +194,10 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
                   This restores every input to its default values and clears Undo history. Saved scenarios are not deleted. This action cannot be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <AlertDialogFooter>
+              <AlertDialogFooter className="gap-2">
+                <Button size="sm" variant="outline" onClick={() => handleExport("csv")}>
+                  <Download className="h-4 w-4 mr-1" /> Export before reset
+                </Button>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={onReset} className="bg-red-600 text-white hover:bg-red-700">
                   Reset all
@@ -254,6 +266,7 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
               </div>
               <Button
                 onClick={handleSaveScenario}
+                disabled={saving}
                 className="w-full bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400"
               >
                 <Save className="h-4 w-4 text-green-600" /> Save scenario with details

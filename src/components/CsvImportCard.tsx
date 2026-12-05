@@ -6,6 +6,7 @@ import { Upload, AlertCircle, CheckCircle2, FileSpreadsheet, FileUp, Download } 
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { detectDelimiter, splitLine } from "@/lib/csvParser";
 
 export interface CsvColumn {
   key: string;
@@ -26,32 +27,14 @@ export interface CsvImportCardProps {
 function parseCSVText(csvText: string): { headers: string[]; rows: Record<string, string>[] } {
   const lines = csvText.trim().split(/\r?\n/);
   if (lines.length < 2) return { headers: [], rows: [] };
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ""));
+  const delimiter = detectDelimiter(lines[0]);
+  const rawHeaders = splitLine(lines[0], delimiter);
+  const headers = rawHeaders.map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ""));
   const rows = lines.slice(1).map((line) => {
-    const cells: string[] = [];
-    let cell = "";
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        // Check for escaped quote ("") inside quoted field
-        if (inQuotes && line[i + 1] === '"') {
-          cell += '"';
-          i++; // skip the next quote
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (ch === ',' && !inQuotes) {
-        cells.push(cell.trim());
-        cell = "";
-      } else {
-        cell += ch;
-      }
-    }
-    cells.push(cell.trim());
+    const cells = splitLine(line, delimiter);
     const row: Record<string, string> = {};
     headers.forEach((h, i) => {
-      row[h] = cells[i] ?? "";
+      row[h] = cells[i]?.trim().replace(/^"|"$/g, "").replace(/""/g, '"') ?? "";
     });
     return row;
   });

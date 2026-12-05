@@ -6,6 +6,7 @@ import { Upload, AlertCircle, CheckCircle2, FileSpreadsheet } from "lucide-react
 import type { Ingredient } from "@/types/calculator";
 import { MG_PER_OZ } from "@/lib/calculator";
 import { InfoTooltip } from "@/components/InfoTooltip";
+import { detectDelimiter, splitLine } from "@/lib/csvParser";
 
 interface CsvImportSectionProps {
   existingIngredients: Ingredient[];
@@ -16,8 +17,11 @@ interface CsvImportSectionProps {
 function parseCSV(csvText: string): { headers: string[]; rows: string[][] } {
   const lines = csvText.trim().split(/\r?\n/);
   if (lines.length < 2) return { headers: [], rows: [] };
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
-  const rows = lines.slice(1).map((line) => line.split(",").map((c) => c.trim()));
+  const delimiter = detectDelimiter(lines[0]);
+  const headers = splitLine(lines[0], delimiter).map((h) => h.trim().toLowerCase().replace(/^"|"$/g, "").replace(/""/g, '"'));
+  const rows = lines.slice(1).map((line) =>
+    splitLine(line, delimiter).map((c) => c.trim().replace(/^"|"$/g, "").replace(/""/g, '"'))
+  );
   return { headers, rows };
 }
 

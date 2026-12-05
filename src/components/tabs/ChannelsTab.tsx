@@ -168,19 +168,19 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
           <div className="flex items-center gap-4 flex-wrap mb-6">
             {showRetail && (
             <Label className="flex items-center gap-2 text-sm cursor-pointer">
-              <Checkbox checked={state.includeR} onCheckedChange={(v) => updateState({ includeR: !!v })} />
+              <Checkbox checked={state.includeR} onCheckedChange={(v) => updateState({ includeR: !!v })} aria-label="Include Retail channel" />
               Include Retail
             </Label>
             )}
             {showWholesale && (
             <Label className="flex items-center gap-2 text-sm cursor-pointer">
-              <Checkbox checked={state.includeW} onCheckedChange={(v) => updateState({ includeW: !!v })} />
+              <Checkbox checked={state.includeW} onCheckedChange={(v) => updateState({ includeW: !!v })} aria-label="Include Wholesale channel" />
               Include Wholesale
             </Label>
             )}
             {showDistributor && (
             <Label className="flex items-center gap-2 text-sm cursor-pointer">
-              <Checkbox checked={state.includeD} onCheckedChange={(v) => updateState({ includeD: !!v })} />
+              <Checkbox checked={state.includeD} onCheckedChange={(v) => updateState({ includeD: !!v })} aria-label="Include Distributor channel" />
               Include Distributor
             </Label>
             )}
@@ -197,13 +197,13 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="flex items-center gap-2">
-                    <Checkbox checked={state.includeShip} onCheckedChange={(v) => updateState({ includeShip: !!v })} />
+                    <Checkbox checked={state.includeShip} onCheckedChange={(v) => updateState({ includeShip: !!v })} aria-label="Include shipping in COGS" />
                     <span className="text-sm">Include shipping in COGS</span>
                     <InfoTooltip text="Master toggle: when enabled, shipping cost is subtracted from gross profit for all channels. Each channel has its own shipping cost — set in the Per-Channel Shipping card below." label="Include Shipping" />
                   </div>
                 </div>
               }
-            />)}<span data-shipping-extracted />
+            />)}
 
           {/* Per-Channel Shipping Costs — STANDALONE */}
           {state.includeShip && (
@@ -225,7 +225,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <Package className="h-3.5 w-3.5 text-indigo-500" />
-                      <Label className="text-xs font-medium text-indigo-700">Retail (Consumer Parcel)</Label>
+                      <Label htmlFor="ship-retail" className="text-xs font-medium text-indigo-700">Retail (Consumer Parcel)</Label>
                       <InfoTooltip
                         text="Cost per PACK shipped to a consumer. Example: UPS charges $12.50 to deliver a box of 5 packs to a customer's door = $2.50/pack. NOT $12.50 (that's per shipment). The pack is what the customer buys — divide your total shipping invoice by the number of packs in the shipment."
                         label="Retail Shipping Cost"
@@ -233,7 +233,8 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     </div>
                     <p className="text-[10px] text-muted-foreground">Individual packages to end consumers</p>
                     <Input
-                      type="number" min="0" step="0.01" className="h-8"
+                      id="ship-retail"
+                      type="number" min="0" step="0.01" inputMode="decimal" className="h-8"
                       value={state.shippingPerPack}
                       disabled={state.useShippingRateTable}
                       onChange={(e) => updateState({ shippingPerPack: Math.max(0, Number(e.target.value)) })}
@@ -251,7 +252,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <Container className="h-3.5 w-3.5 text-teal-500" />
-                      <Label className="text-xs font-medium text-teal-700">Wholesale (Pallet/Freight)</Label>
+                      <Label htmlFor="ship-wholesale" className="text-xs font-medium text-teal-700">Wholesale (Pallet/Freight)</Label>
                       <InfoTooltip
                         text="Cost per PACK shipped to wholesale buyers. Example: a pallet costs $350 to ship to a retailer and holds 144 packs = $2.43/pack ($350 / 144). NOT $350 — that's per pallet. You MUST calculate this yourself because pallet sizes, freight rates, and pack counts vary by product and carrier. No default is provided."
                         label="Wholesale Shipping Cost"
@@ -259,7 +260,8 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     </div>
                     <p className="text-[10px] text-muted-foreground">Pallets or large boxes to retailers</p>
                     <Input
-                      type="number" min="0" step="0.01" className="h-8"
+                      id="ship-wholesale"
+                      type="number" min="0" step="0.01" inputMode="decimal" className="h-8"
                       value={state.shippingPerPackW}
                       onChange={(e) => updateState({ shippingPerPackW: Math.max(0, Number(e.target.value)) })}
                       placeholder="Enter cost..."
@@ -278,7 +280,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <Container className="h-3.5 w-3.5 text-teal-700" />
-                      <Label className="text-xs font-medium text-teal-800">Distributor (Freight/LTL)</Label>
+                      <Label htmlFor="ship-distributor" className="text-xs font-medium text-teal-800">Distributor (Freight/LTL)</Label>
                       <InfoTooltip
                         text="Cost per PACK shipped to distribution centers. Example: an LTL freight shipment costs $850 to a regional DC and holds 500 packs = $1.70/pack ($850 / 500). NOT $850 — that's per freight shipment. Distributor logistics often involve full truckloads, containers, or intermodal rail. You MUST calculate this yourself based on your actual freight contracts. No default is provided."
                         label="Distributor Shipping Cost"
@@ -286,7 +288,8 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     </div>
                     <p className="text-[10px] text-muted-foreground">Freight to distribution centers</p>
                     <Input
-                      type="number" min="0" step="0.01" className="h-8"
+                      id="ship-distributor"
+                      type="number" min="0" step="0.01" inputMode="decimal" className="h-8"
                       value={state.shippingPerPackD}
                       onChange={(e) => updateState({ shippingPerPackD: Math.max(0, Number(e.target.value)) })}
                       placeholder="Enter cost..."
@@ -328,8 +331,8 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Wholesale Discount %</Label>
-                    <Input type="number" min="0" max="100" step="0.01" className="h-7"
+                    <Label htmlFor="w-discount" className="text-xs text-muted-foreground">Wholesale Discount %</Label>
+                    <Input id="w-discount" type="number" min="0" max="100" step="0.01" inputMode="decimal" className="h-7"
                       value={state.wDisc}
                       onChange={(e) => updateState({ wDisc: Math.min(100, Math.max(0, Number(e.target.value))) })} />
                     {state.wDisc === 50 && <span className="text-xs text-muted-foreground">Keystone pricing</span>}
@@ -356,8 +359,8 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Distributor Discount %</Label>
-                    <Input type="number" min="0" max="100" step="0.01" className="h-7"
+                    <Label htmlFor="d-discount" className="text-xs text-muted-foreground">Distributor Discount %</Label>
+                    <Input id="d-discount" type="number" min="0" max="100" step="0.01" inputMode="decimal" className="h-7"
                       value={state.dDisc}
                       onChange={(e) => updateState({ dDisc: Math.min(100, Math.max(0, Number(e.target.value))) })} />
                   </div>
@@ -372,9 +375,9 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   </FormulaTooltip>
                   {/* Import Duty */}
                   <div className="space-y-1 pt-1">
-                    <Label className="text-xs text-muted-foreground">Import Duty %</Label>
+                    <Label htmlFor="d-import-duty" className="text-xs text-muted-foreground">Import Duty %</Label>
                     <div className="flex items-center gap-2">
-                      <Input type="number" step="0.01" className="w-20 h-7"
+                      <Input id="d-import-duty" type="number" step="0.01" inputMode="decimal" className="w-20 h-7"
                         value={state.distributorImportDutyRate}
                         onChange={(e) => updateState({ distributorImportDutyRate: Math.max(0, Number(e.target.value)) })} />
                       {state.distributorImportDutyRate > 0 && (
@@ -416,6 +419,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <Checkbox
                     checked={state.useShippingRateTable}
                     onCheckedChange={(v) => updateState({ useShippingRateTable: !!v })}
+                    aria-label="Enable retail weight-based shipping rates"
                   />
                   <span className="text-sm font-medium">Enable retail weight-based rates</span>
                 </div>
@@ -425,7 +429,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                       Package weight: <strong>{(result.totalUnitWeightPerPack).toFixed(1)}g</strong> → Current retail rate: <strong>{money3(result.shipPerPack)}</strong>
                     </div>
                     {state.shippingRateBrackets.length > 0 && result.totalUnitWeightPerPack > Math.max(...state.shippingRateBrackets.map((b) => b.maxWeightGrams)) && (
-                      <div className="flex items-start gap-2 rounded bg-amber-50 p-2 text-xs text-amber-800">
+                      <div className="flex items-start gap-2 rounded bg-amber-50 p-2 text-xs text-amber-800" role="status" aria-live="polite">
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                         This pack exceeds the highest bracket. The last bracket rate is being applied; add a higher bracket or obtain a carrier quote.
                       </div>
@@ -433,21 +437,29 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     <div className="space-y-1.5">
                       {state.shippingRateBrackets.map((bracket, idx) => (
                         <div key={idx} className="flex items-center gap-2">
-                          <Input type="number" step="1" className="w-20 h-7 text-xs"
+                          <Input
+                            id={`ship-bracket-weight-${idx}`}
+                            type="number" step="1" inputMode="decimal" className="w-20 h-7 text-xs"
                             value={bracket.maxWeightGrams}
                             onChange={(e) => {
                               const newBrackets = [...state.shippingRateBrackets];
                               newBrackets[idx] = { ...bracket, maxWeightGrams: Math.max(1, Number(e.target.value)) };
                               updateState({ shippingRateBrackets: newBrackets });
-                            }} />
+                            }}
+                            aria-label={`Shipping bracket ${idx + 1} maximum weight in grams`}
+                          />
                           <span className="text-xs text-muted-foreground">g =</span>
-                          <Input type="number" step="0.01" className="w-16 h-7 text-xs"
+                          <Input
+                            id={`ship-bracket-cost-${idx}`}
+                            type="number" step="0.01" inputMode="decimal" className="w-16 h-7 text-xs"
                             value={bracket.cost}
                             onChange={(e) => {
                               const newBrackets = [...state.shippingRateBrackets];
                               newBrackets[idx] = { ...bracket, cost: Math.max(0, Number(e.target.value)) };
                               updateState({ shippingRateBrackets: newBrackets });
-                            }} />
+                            }}
+                            aria-label={`Shipping bracket ${idx + 1} cost in dollars`}
+                          />
                           <span className="text-xs text-muted-foreground">$</span>
                           <Button
                             size="sm"
@@ -457,6 +469,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                               const newBrackets = state.shippingRateBrackets.filter((_, i) => i !== idx);
                               updateState({ shippingRateBrackets: newBrackets });
                             }}
+                            aria-label={`Remove shipping bracket ${idx + 1}`}
                           >
                             Remove
                           </Button>
@@ -498,13 +511,13 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               <CardContent className="space-y-3 pt-0">
                 {/* Retail Sales Tax */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-medium flex items-center gap-1">
+                  <Label htmlFor="retail-sales-tax" className="text-xs font-medium flex items-center gap-1">
                     <Receipt className="h-3.5 w-3.5 text-muted-foreground" />
                     Retail Sales Tax %
                     <InfoTooltip text="Sales tax rate applied to retail price. Shown separately so the customer sees the true cost. Example: 8.25% tax on $57.50 = $4.74, customer pays $62.24." label="Sales Tax" />
                   </Label>
                   <div className="flex items-center gap-2">
-                    <Input type="number" step="0.01" className="w-24 h-7"
+                    <Input id="retail-sales-tax" type="number" step="0.01" inputMode="decimal" className="w-24 h-7"
                       value={state.retailSalesTaxRate}
                       onChange={(e) => updateState({ retailSalesTaxRate: Math.max(0, Number(e.target.value)) })} />
                     {state.retailSalesTaxRate > 0 && (
@@ -516,13 +529,13 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                 </div>
                 {/* Distributor Import Duty */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-medium flex items-center gap-1">
+                  <Label htmlFor="dist-import-duty-tax" className="text-xs font-medium flex items-center gap-1">
                     <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                     Distributor Import Duty %
                     <InfoTooltip text="Import duty rate applied to the distributor's cost price. This regulatory cost is borne by the distributor and shown as a separate line item in their cost structure." label="Import Duty" />
                   </Label>
                   <div className="flex items-center gap-2">
-                    <Input type="number" step="0.01" className="w-24 h-7"
+                    <Input id="dist-import-duty-tax" type="number" step="0.01" inputMode="decimal" className="w-24 h-7"
                       value={state.distributorImportDutyRate}
                       onChange={(e) => updateState({ distributorImportDutyRate: Math.max(0, Number(e.target.value)) })} />
                     {state.distributorImportDutyRate > 0 && (

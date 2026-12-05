@@ -178,39 +178,45 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
         <CardContent className="space-y-4 pt-0">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs font-medium flex items-center gap-1">
+              <Label htmlFor="starting-cash" className="text-xs font-medium flex items-center gap-1">
                 <Wallet className="h-3 w-3 text-teal-500" />
                 Starting Cash ($)
                 <InfoTooltip text="Your bank balance at the start of the forecast period. This is the foundation all cash flows build on." label="Starting Cash" />
               </Label>
               <Input
+                id="starting-cash"
                 type="number"
+                inputMode="decimal"
                 value={state.startingCashBalance}
                 onChange={(e) => updateState({ startingCashBalance: Number(e.target.value) })}
                 className="h-8"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-medium flex items-center gap-1">
+              <Label htmlFor="lead-time" className="text-xs font-medium flex items-center gap-1">
                 <Clock className="h-3 w-3 text-teal-500" />
                 Lead Time (days)
                 <InfoTooltip text="Days from placing a purchase order with your supplier to receiving the goods. Combined with the longest supplier payment term across all ingredients to determine when COGS cash outflow happens." label="Lead Time" />
               </Label>
               <Input
+                id="lead-time"
                 type="number"
+                inputMode="decimal"
                 value={state.inventoryLeadTimeDays}
                 onChange={(e) => updateState({ inventoryLeadTimeDays: Number(e.target.value) })}
                 className="h-8"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-medium flex items-center gap-1">
+              <Label htmlFor="debt-service" className="text-xs font-medium flex items-center gap-1">
                 <Landmark className="h-3 w-3 text-teal-500" />
                 Debt Service ($/mo)
                 <InfoTooltip text="Fixed monthly loan or debt payments. Paid regardless of sales volume. Shown in the Debt Service card below for detail." label="Debt Service" />
               </Label>
               <Input
+                id="debt-service"
                 type="number"
+                inputMode="decimal"
                 value={state.debtServiceMonthly}
                 onChange={(e) => updateState({ debtServiceMonthly: Math.max(0, Number(e.target.value)) })}
                 className="h-8"
@@ -226,27 +232,33 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
             </Label>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Retail</Label>
+                <Label htmlFor="pay-terms-retail" className="text-xs text-muted-foreground">Retail</Label>
                 <Input
+                  id="pay-terms-retail"
                   type="number"
+                  inputMode="decimal"
                   value={state.customerPaymentTerms.retailDays}
                   onChange={(e) => updateState({ customerPaymentTerms: { ...state.customerPaymentTerms, retailDays: Number(e.target.value) } })}
                   className="h-8"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Wholesale</Label>
+                <Label htmlFor="pay-terms-wholesale" className="text-xs text-muted-foreground">Wholesale</Label>
                 <Input
+                  id="pay-terms-wholesale"
                   type="number"
+                  inputMode="decimal"
                   value={state.customerPaymentTerms.wholesaleDays}
                   onChange={(e) => updateState({ customerPaymentTerms: { ...state.customerPaymentTerms, wholesaleDays: Number(e.target.value) } })}
                   className="h-8"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Distributor</Label>
+                <Label htmlFor="pay-terms-distributor" className="text-xs text-muted-foreground">Distributor</Label>
                 <Input
+                  id="pay-terms-distributor"
                   type="number"
+                  inputMode="decimal"
                   value={state.customerPaymentTerms.distributorDays}
                   onChange={(e) => updateState({ customerPaymentTerms: { ...state.customerPaymentTerms, distributorDays: Number(e.target.value) } })}
                   className="h-8"
@@ -313,8 +325,9 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
             {state.capitalExpenditures.map((capex, idx) => (
               <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
                 <div className="space-y-0.5">
-                  <Label className="text-[10px] text-muted-foreground">Name</Label>
+                  <Label htmlFor={`capex-name-${idx}`} className="text-[10px] text-muted-foreground">Name</Label>
                   <Input
+                    id={`capex-name-${idx}`}
                     className="h-7 text-xs"
                     value={capex.name}
                     onChange={(e) => {
@@ -322,28 +335,34 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                       updated[idx] = { ...capex, name: e.target.value };
                       updateState({ capitalExpenditures: updated });
                     }}
+                    aria-label={`Capital expenditure ${idx + 1} name`}
                   />
                 </div>
                 <div className="space-y-0.5">
-                  <Label className="text-[10px] text-muted-foreground">Amount ($)</Label>
+                  <Label htmlFor={`capex-amount-${idx}`} className="text-[10px] text-muted-foreground">Amount ($)</Label>
                   <Input
+                    id={`capex-amount-${idx}`}
                     type="number"
+                    inputMode="decimal"
                     className="h-7 text-xs"
                     value={capex.amount}
                     onChange={(e) => {
                       const updated = [...state.capitalExpenditures];
-                      updated[idx] = { ...capex, amount: Number(e.target.value) };
+                      updated[idx] = { ...capex, amount: Math.max(0, Number(e.target.value)) };
                       updateState({ capitalExpenditures: updated });
                     }}
+                    aria-label={`Capital expenditure ${idx + 1} amount`}
                   />
                 </div>
                 <div className="space-y-0.5">
-                  <Label className="text-[10px] text-muted-foreground">Month</Label>
+                  <Label htmlFor={`capex-month-${idx}`} className="text-[10px] text-muted-foreground">Month</Label>
                   <div className="flex items-center gap-1">
                     <Input
+                      id={`capex-month-${idx}`}
                       type="number"
                       min={1}
                       max={12}
+                      inputMode="decimal"
                       className="h-7 text-xs w-14"
                       value={capex.month}
                       onChange={(e) => {
@@ -351,6 +370,7 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                         updated[idx] = { ...capex, month: Math.max(1, Math.min(12, Number(e.target.value))) };
                         updateState({ capitalExpenditures: updated });
                       }}
+                      aria-label={`Capital expenditure ${idx + 1} month`}
                     />
                     <Button
                       size="sm"
@@ -360,6 +380,7 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                         const updated = state.capitalExpenditures.filter((_, i) => i !== idx);
                         updateState({ capitalExpenditures: updated });
                       }}
+                      aria-label={`Remove capital expenditure ${idx + 1}`}
                     >
                       <Trash2 className="h-3 w-3" />
                     </Button>
@@ -397,11 +418,13 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
           </CardHeader>
           <CardContent className="space-y-3 pt-0">
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Monthly Debt Payment ($)</Label>
+              <Label htmlFor="debt-service-monthly" className="text-xs font-medium">Monthly Debt Payment ($)</Label>
               <div className="flex items-center gap-2">
                 <Input
+                  id="debt-service-monthly"
                   type="number"
                   step="0.01"
+                  inputMode="decimal"
                   className="w-36 h-7"
                   value={state.debtServiceMonthly}
                   onChange={(e) => updateState({ debtServiceMonthly: Math.max(0, Number(e.target.value)) })}
