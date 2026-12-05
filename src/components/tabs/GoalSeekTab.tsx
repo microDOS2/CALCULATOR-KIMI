@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Crosshair, AlertCircle, CheckCircle2 } from "lucide-react";
-import type { CalculatorState } from "@/types/calculator";
+import type { CalculatorState, SKU, Ingredient, MoqTier, PackagingLayer, MonthlyVolume } from "@/types/calculator";
 import { calculate } from "@/lib/calculator";
 import { money3, pct } from "@/lib/calculator";
 import { InfoTooltip } from "@/components/InfoTooltip";
@@ -66,7 +66,7 @@ function setInputValue(s: CalculatorState, input: AdjustableInput, value: number
   const state = cloneState(s);
   switch (input) {
     case "retailPrice":
-      state.skus = state.skus.map((sku: any) => ({ ...sku, retailPrice: value }));
+      state.skus = state.skus.map((sku: SKU) => ({ ...sku, retailPrice: value }));
       break;
     case "wDisc":
       state.wDisc = Math.max(0, Math.min(99, value));
@@ -75,23 +75,23 @@ function setInputValue(s: CalculatorState, input: AdjustableInput, value: number
       state.dDisc = Math.max(0, Math.min(99, value));
       break;
     case "ingredientCost":
-      state.ingredients = state.ingredients.map((ing: any) => ({
+      state.ingredients = state.ingredients.map((ing: Ingredient) => ({
         ...ing,
         costPerMg: ing.costPerMg * value,
-        moqTiers: ing.moqTiers.map((t: any) => ({ ...t, costPerMg: t.costPerMg * value })),
+        moqTiers: ing.moqTiers.map((t: MoqTier) => ({ ...t, costPerMg: t.costPerMg * value })),
       }));
       break;
     case "packagingCost":
-      state.skus = state.skus.map((sku: any) => ({
+      state.skus = state.skus.map((sku: SKU) => ({
         ...sku,
-        packaging: sku.packaging.map((p: any) => ({ ...p, costPerUnit: p.costPerUnit * value })),
+        packaging: sku.packaging.map((p: PackagingLayer) => ({ ...p, costPerUnit: p.costPerUnit * value })),
       }));
       break;
     case "shippingPerPack":
       state.shippingPerPack = Math.max(0, value);
       break;
     case "volume":
-      state.monthlyVolumes = state.monthlyVolumes.map((m: any) => ({ ...m, qty: Math.max(1, Math.round(value)) }));
+      state.monthlyVolumes = state.monthlyVolumes.map((m: MonthlyVolume) => ({ ...m, qty: Math.max(1, Math.round(value)) }));
       break;
   }
   return state;

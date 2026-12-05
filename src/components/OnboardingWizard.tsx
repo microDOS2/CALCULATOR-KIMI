@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -6,6 +6,27 @@ import {
 import { Calculator, Package, Store, BarChart3, Target, Table2, ShieldCheck, HelpCircle, ArrowRight, ArrowLeft, X, Wrench, ShoppingCart, ToggleLeft } from "lucide-react";
 
 const WIZARD_KEY = "channel_calc_wizard_seen_v4";
+const FLOW_KEY = "channel_calc_onboarding_flow_v1";
+const FLOW_EVENT = "channel-calc-onboarding-flow";
+
+type FlowStage = "none" | "wizard" | "tutorial" | "done";
+
+const getFlowStage = (): FlowStage => {
+  try {
+    return (localStorage.getItem(FLOW_KEY) as FlowStage) || "none";
+  } catch {
+    return "none";
+  }
+};
+
+const setFlowStage = (stage: FlowStage) => {
+  try {
+    localStorage.setItem(FLOW_KEY, stage);
+    window.dispatchEvent(new CustomEvent(FLOW_EVENT, { detail: stage }));
+  } catch {
+    // Onboarding still works when browser storage is unavailable.
+  }
+};
 
 // All 22 tabs with their visual styling matching the actual app
 const allTabs = [
@@ -64,7 +85,7 @@ const steps = [
   {
     icon: Calculator,
     title: "Welcome to Channel Calculator",
-    body: "This tool models your product's profitability across Retail, Wholesale, and Distributor channels. Every input starts blank — you consciously choose every assumption. No hidden defaults, no pre-selected channels, no assumed costs.",
+    body: "This tool models your product's profitability across Retail, Wholesale, and Distributor channels. Sales channels start OFF by design — you consciously choose which to enable. A sample product (SKU-A) and example overhead are pre-filled so you can explore immediately, but every assumption is editable.",
   },
   {
     icon: ToggleLeft,
@@ -114,18 +135,23 @@ const steps = [
 ];
 
 export function OnboardingWizard() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => {
+    try {
+      const seen = localStorage.getItem(WIZARD_KEY);
+      const flow = getFlowStage();
+      return !seen && flow !== "tutorial" && flow !== "done";
+    } catch {
+      return false;
+    }
+  });
   const [step, setStep] = useState(0);
 
-  useEffect(() => {
-    const seen = localStorage.getItem(WIZARD_KEY);
-    if (!seen) {
-      setOpen(true);
-    }
-  }, []);
-
   const markSeen = () => {
-    localStorage.setItem(WIZARD_KEY, "true");
+    try {
+      localStorage.setItem(WIZARD_KEY, "true");
+    } catch {
+      // The current walkthrough can still close without persistent storage.
+    }
   };
 
   const handleNext = () => {
@@ -133,6 +159,7 @@ export function OnboardingWizard() {
       setStep(step + 1);
     } else {
       markSeen();
+      setFlowStage("wizard");
       setOpen(false);
     }
   };
@@ -143,11 +170,13 @@ export function OnboardingWizard() {
 
   const handleClose = () => {
     markSeen();
+    setFlowStage("wizard");
     setOpen(false);
   };
 
   const handleReopen = () => {
     setStep(0);
+    setFlowStage("none");
     setOpen(true);
   };
 

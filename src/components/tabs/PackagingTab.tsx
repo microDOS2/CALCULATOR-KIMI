@@ -53,7 +53,7 @@ export function PackagingTab({
     <div className="space-y-6">
       {/* SKU Selector */}
       <Card>
-        <CardHeader className="flex flex-row items-start justify-between">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <CardTitle className="text-base">
@@ -65,7 +65,7 @@ export function PackagingTab({
             <p className="text-xs text-muted-foreground leading-relaxed">Each SKU has its own packaging. Select an SKU to edit its layers. Toggle Include to see live cost changes.</p>
           </div>
           <Select value={selectedSkuId} onValueChange={setSelectedSkuId}>
-            <SelectTrigger className="w-48 h-8">
+            <SelectTrigger className="w-full sm:w-48 h-8">
               <SelectValue placeholder="Select SKU" />
             </SelectTrigger>
             <SelectContent>
@@ -78,7 +78,7 @@ export function PackagingTab({
 
         {selectedSku && (
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-muted-foreground">
                 Editing packaging for <strong>{selectedSku.name}</strong> · {selectedSku.unitsPerPack} units per pack
                 {liveSkuTotals && (
@@ -92,7 +92,7 @@ export function PackagingTab({
               </Button>
             </div>
 
-            <div className="grid grid-cols-[1fr_auto_auto_auto_auto_auto] gap-2 items-center text-xs text-muted-foreground px-1">
+            <div className="hidden md:grid grid-cols-[1fr_auto_auto_auto_auto_auto] gap-2 items-center text-xs text-muted-foreground px-1">
               <span>Layer Name</span>
               <span>Cost / Unit</span>
               <span>Units / Layer</span>
@@ -103,23 +103,36 @@ export function PackagingTab({
             {selectedSku.packaging.map((layer) => (
               <div
                 key={layer.id}
-                className={`grid grid-cols-[1fr_auto_auto_auto_auto_auto] gap-2 items-center rounded px-1 py-0.5 transition-opacity ${
+                className={`grid grid-cols-2 md:grid-cols-[1fr_auto_auto_auto_auto_auto] gap-2 items-center rounded border p-3 md:border-0 md:px-1 md:py-0.5 transition-opacity ${
                   layer.included ? 'opacity-100' : 'opacity-50 bg-muted/30'
                 }`}
               >
-                <Input placeholder="Layer name" value={layer.name}
-                  onChange={(e) => updateLayer(selectedSku.id, layer.id, { name: e.target.value })} className="h-8" />
-                <Input type="number" step="0.01" min={0} value={layer.costPerUnit}
-                  onChange={(e) => updateLayer(selectedSku.id, layer.id, { costPerUnit: Number(e.target.value) })} className="h-8 w-24" />
-                <Input type="number" min={1} value={layer.unitsPerLayer}
-                  onChange={(e) => updateLayer(selectedSku.id, layer.id, { unitsPerLayer: Math.max(1, Number(e.target.value)) })} className="h-8 w-24" />
-                <Input type="number" step="0.1" min={0} value={layer.weightPerUnit}
-                  onChange={(e) => updateLayer(selectedSku.id, layer.id, { weightPerUnit: Math.max(0, Number(e.target.value)) })} className="h-8 w-24" title={`Weight in ${unitSystem === 'mg' ? 'grams' : 'ounces'} per unit`} />
-                <div className="flex justify-center">
+                <label className="col-span-2 space-y-1 md:col-span-1 md:space-y-0">
+                  <span className="text-xs text-muted-foreground md:hidden">Layer Name</span>
+                  <Input aria-label="Layer name" placeholder="Layer name" value={layer.name}
+                    onChange={(e) => updateLayer(selectedSku.id, layer.id, { name: e.target.value })} className="h-8" />
+                </label>
+                <label className="space-y-1 md:space-y-0">
+                  <span className="text-xs text-muted-foreground md:hidden">Cost / Unit</span>
+                  <Input aria-label="Cost per unit" type="number" step="0.01" min={0} value={layer.costPerUnit}
+                    onChange={(e) => updateLayer(selectedSku.id, layer.id, { costPerUnit: Number(e.target.value) })} className="h-8 w-full md:w-24" />
+                </label>
+                <label className="space-y-1 md:space-y-0">
+                  <span className="text-xs text-muted-foreground md:hidden">Units / Layer</span>
+                  <Input aria-label="Units per layer" type="number" min={1} value={layer.unitsPerLayer}
+                    onChange={(e) => updateLayer(selectedSku.id, layer.id, { unitsPerLayer: Math.max(1, Number(e.target.value)) })} className="h-8 w-full md:w-24" />
+                </label>
+                <label className="space-y-1 md:space-y-0">
+                  <span className="text-xs text-muted-foreground md:hidden">Weight ({unitSystem === 'mg' ? 'g' : 'oz'})</span>
+                  <Input aria-label={`Weight per unit in ${unitSystem === 'mg' ? 'grams' : 'ounces'}`} type="number" step="0.1" min={0} value={layer.weightPerUnit}
+                    onChange={(e) => updateLayer(selectedSku.id, layer.id, { weightPerUnit: Math.max(0, Number(e.target.value)) })} className="h-8 w-full md:w-24" title={`Weight in ${unitSystem === 'mg' ? 'grams' : 'ounces'} per unit`} />
+                </label>
+                <div className="flex items-center justify-center gap-2">
+                  <span className="text-xs text-muted-foreground md:hidden">Include</span>
                   <Checkbox checked={layer.included}
                     onCheckedChange={(v) => updateLayer(selectedSku.id, layer.id, { included: !!v })} />
                 </div>
-                <Button size="sm" variant="ghost" className="text-destructive h-8"
+                <Button size="sm" variant="ghost" className="text-destructive h-8 justify-self-end" aria-label={`Remove ${layer.name || 'packaging layer'}`}
                   onClick={() => removeLayer(selectedSku.id, layer.id)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>

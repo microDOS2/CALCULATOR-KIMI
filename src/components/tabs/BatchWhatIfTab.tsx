@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Table2 } from "lucide-react";
 import { InfoTooltip } from "@/components/InfoTooltip";
-import type { CalculatorState } from "@/types/calculator";
+import type { CalculatorState, SKU, Ingredient, MoqTier } from "@/types/calculator";
 import { calculate } from "@/lib/calculator";
 import { money3, pct } from "@/lib/calculator";
 
@@ -36,7 +36,7 @@ export function BatchWhatIfTab({ state }: BatchWhatIfTabProps) {
       const testState = cloneState(state);
       switch (input) {
         case "retailPrice":
-          testState.skus = testState.skus.map((s: any) => ({ ...s, retailPrice: val }));
+          testState.skus = testState.skus.map((s: SKU) => ({ ...s, retailPrice: val }));
           break;
         case "wDisc":
           testState.wDisc = Math.max(0, Math.min(99, val));
@@ -45,10 +45,10 @@ export function BatchWhatIfTab({ state }: BatchWhatIfTabProps) {
           testState.dDisc = Math.max(0, Math.min(99, val));
           break;
         case "ingredientCost":
-          testState.ingredients = testState.ingredients.map((ing: any) => ({
+          testState.ingredients = testState.ingredients.map((ing: Ingredient) => ({
             ...ing,
             costPerMg: ing.costPerMg * val,
-            moqTiers: ing.moqTiers.map((t: any) => ({ ...t, costPerMg: t.costPerMg * val })),
+            moqTiers: ing.moqTiers.map((t: MoqTier) => ({ ...t, costPerMg: t.costPerMg * val })),
           }));
           break;
         case "shippingPerPack":

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Channel Calculator">
+  <rect width="512" height="512" fill="#1d4ed8"/>
+  <rect x="61" y="61" width="390" height="390" rx="44" fill="#f0f9ff"/>
+  <rect x="143" y="112" width="226" height="83" fill="#1d4ed8"/>
+  <g fill="#1d4ed8">
+    <circle cx="153" cy="245" r="29"/>
+    <circle cx="256" cy="245" r="29"/>
+    <circle cx="359" cy="245" r="29"/>
+    <circle cx="153" cy="327" r="29"/>
+    <circle cx="256" cy="327" r="29"/>
+    <circle cx="359" cy="327" r="29"/>
+  </g>
+</svg>

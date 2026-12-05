@@ -86,7 +86,7 @@ export function SensitivityPanel({
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-[380px] sm:w-[420px] p-0">
+      <SheetContent side="right" className="w-full max-w-full sm:w-[420px] p-0">
         <SheetHeader className="p-4 pb-2">
           <SheetTitle className="text-base flex items-center gap-2">
             <TrendingUp className="h-5 w-5" />
@@ -217,6 +217,43 @@ export function SensitivityPanel({
                 }}
               />
             )}
+          </div>
+
+          <div className="space-y-1">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Shipping</h4>
+            <SliderRow
+              label="Retail Shipping / Pack"
+              tooltip="Cost to ship one pack to a retail customer. Directly reduces retail operating profit."
+              value={shadowState.shippingPerPack}
+              min={0}
+              max={Math.max(20, shadowState.shippingPerPack * 4)}
+              step={0.5}
+              unit="$"
+              onChange={(v) => onUpdateGlobal({ shippingPerPack: v })}
+              format={(v) => `$${v.toFixed(2)}`}
+            />
+            <SliderRow
+              label="Wholesale Shipping / Pack"
+              tooltip="Cost to ship one pack to a wholesale customer (pallet/freight). Directly reduces wholesale operating profit."
+              value={shadowState.shippingPerPackW}
+              min={0}
+              max={Math.max(20, shadowState.shippingPerPackW * 4)}
+              step={0.5}
+              unit="$"
+              onChange={(v) => onUpdateGlobal({ shippingPerPackW: v })}
+              format={(v) => `$${v.toFixed(2)}`}
+            />
+            <SliderRow
+              label="Distributor Shipping / Pack"
+              tooltip="Cost to ship one pack to a distributor (pallet/freight). Directly reduces distributor operating profit."
+              value={shadowState.shippingPerPackD}
+              min={0}
+              max={Math.max(20, shadowState.shippingPerPackD * 4)}
+              step={0.5}
+              unit="$"
+              onChange={(v) => onUpdateGlobal({ shippingPerPackD: v })}
+              format={(v) => `$${v.toFixed(2)}`}
+            />
           </div>
 
           {firstPlan && (

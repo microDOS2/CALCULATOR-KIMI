@@ -5,7 +5,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 
-import type { CalculatorState, CalculationResult } from "@/types/calculator";
+import type { CalculatorState, CalculationResult, CashFlowMonth, CashFlowWeek } from "@/types/calculator";
 import { money3, money } from "@/lib/calculator";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { FormulaTooltip } from "@/components/FormulaTooltip";
@@ -22,6 +22,32 @@ interface CashFlowTabProps {
   updateState: (patch: Partial<CalculatorState>) => void;
 }
 
+interface CashFlowTableRow {
+  label: string;
+  startingBalance: number;
+  cashIn: number;
+  cashOut: number;
+  netCashFlow: number;
+  endingBalance: number;
+  revenueCollected?: number;
+  cogsPaid?: number;
+  overheadPaid?: number;
+  commissionsPaid?: number;
+  marketingSalaryTotal?: number;
+  marketingExpenseTotal?: number;
+  shippingSalaryTotal?: number;
+  shippingBonusTotal?: number;
+  shippingMaterialsTotal?: number;
+  debtServicePaid?: number;
+  capexPaid?: number;
+}
+
+type CashFlowRow = CashFlowMonth | CashFlowWeek;
+
+function isCashFlowWeek(row: CashFlowRow): row is CashFlowWeek {
+  return 'week' in row && typeof row.week === 'number';
+}
+
 export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateState }: CashFlowTabProps) {
   const cf = result.cashFlow;
   if (!cf || cf.months.length === 0) {
@@ -35,6 +61,38 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
   }
 
   const data = isWeekly && cf.weekly ? cf.weekly : cf.months;
+
+  const rows: CashFlowTableRow[] = data.map((row) => {
+    if (isCashFlowWeek(row)) {
+      return {
+        label: `W${row.week}`,
+        startingBalance: row.startingBalance,
+        cashIn: row.cashIn,
+        cashOut: row.cashOut,
+        netCashFlow: row.netCashFlow,
+        endingBalance: row.endingBalance,
+      };
+    }
+    return {
+      label: row.monthLabel,
+      startingBalance: row.startingBalance,
+      cashIn: row.cashIn,
+      cashOut: row.cashOut,
+      netCashFlow: row.netCashFlow,
+      endingBalance: row.endingBalance,
+      revenueCollected: row.revenueCollected,
+      cogsPaid: row.cogsPaid,
+      overheadPaid: row.overheadPaid,
+      commissionsPaid: row.commissionsPaid,
+      marketingSalaryTotal: row.marketingSalaryTotal,
+      marketingExpenseTotal: row.marketingExpenseTotal,
+      shippingSalaryTotal: row.shippingSalaryTotal,
+      shippingBonusTotal: row.shippingBonusTotal,
+      shippingMaterialsTotal: row.shippingMaterialsTotal,
+      debtServicePaid: row.debtServicePaid,
+      capexPaid: row.capexPaid,
+    };
+  });
 
   const noChannels = !state.includeR && !state.includeW && !state.includeD;
 
@@ -112,7 +170,7 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
             Cash Flow Settings
             <span className="bg-teal-100 text-teal-700 text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider">Tool</span>
             <InfoTooltip
-              text="These settings control the timing of all cash movements. Starting cash is your opening bank balance. Lead time is days from PO to delivery. Payment terms are days from sale to cash collection. Together they determine whether you have enough cash to operate."
+              text="These settings control the timing of all cash movements. Starting cash is your opening bank balance. Lead time plus supplier payment days determine when COGS cash outflow happens (days from PO to delivery + days to pay supplier). Customer payment terms are days from sale to cash collection per channel. Together they determine whether you have enough cash to operate."
               label="Cash Flow Settings"
             />
           </CardTitle>
@@ -136,7 +194,7 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
               <Label className="text-xs font-medium flex items-center gap-1">
                 <Clock className="h-3 w-3 text-teal-500" />
                 Lead Time (days)
-                <InfoTooltip text="Days from placing a purchase order with your supplier to receiving the goods. Affects when COGS cash outflow happens." label="Lead Time" />
+                <InfoTooltip text="Days from placing a purchase order with your supplier to receiving the goods. Combined with the longest supplier payment term across all ingredients to determine when COGS cash outflow happens." label="Lead Time" />
               </Label>
               <Input
                 type="number"
@@ -164,7 +222,7 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
             <Label className="text-xs font-medium flex items-center gap-1">
               <Truck className="h-3.5 w-3.5 text-teal-500" />
               Customer Payment Terms (days after sale)
-              <InfoTooltip text="How many days after a sale before you collect cash from each channel. Retail = immediate (0 days). Wholesale typically NET 30. Distributor often NET 60 or 90. These delays directly affect your cash flow timing." label="Payment Terms" />
+              <InfoTooltip text="How many days after a sale before you collect cash from each channel. Retail is typically immediate, wholesale often NET 30, and distributor NET 60 or 90. These delays directly affect your cash flow timing. Separately, COGS outflow is timed by lead time + supplier payment days (set per ingredient)." label="Payment Terms" />
             </Label>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
@@ -404,7 +462,7 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                     </TableHead>
                     <TableHead className="text-right text-red-500">
                       Cash Out
-                      <InfoTooltip text="All cash paid this period: COGS (after lead time + supplier terms), overhead, commissions, marketing, shipping employees, debt, and capital expenditures." label="Cash Out" />
+                      <InfoTooltip text="All cash paid this period: COGS (after inventory lead time + longest supplier payment term), overhead, commissions, marketing, shipping employees, debt, and capital expenditures." label="Cash Out" />
                     </TableHead>
                     <TableHead className="text-right">
                       Net
@@ -429,12 +487,12 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(data as any[]).map((row, i) => {
+                  {rows.map((row, i) => {
                     const isNeg = row.endingBalance < 0;
                     return (
                       <TableRow key={i} className={isNeg ? "bg-red-50/50 dark:bg-red-900/10" : ""}>
                         <TableCell className="font-medium">
-                          {(row as any).monthLabel ?? `W${(row as any).week}`}
+                          {row.label}
                         </TableCell>
                         <TableCell className="text-right">{money(row.startingBalance)}</TableCell>
                         <TableCell className="text-right text-green-600">{money(row.cashIn)}</TableCell>
@@ -447,14 +505,14 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                         </TableCell>
                         {!isWeekly && (
                           <>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).revenueCollected)}</TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).cogsPaid)}</TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).overheadPaid)}</TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).commissionsPaid)}</TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).marketingSalaryTotal + (row as any).marketingExpenseTotal)}</TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).shippingSalaryTotal + (row as any).shippingBonusTotal)}</TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).shippingMaterialsTotal)}</TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground">{money((row as any).debtServicePaid + (row as any).capexPaid)}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money(row.revenueCollected ?? 0)}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money(row.cogsPaid ?? 0)}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money(row.overheadPaid ?? 0)}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money(row.commissionsPaid ?? 0)}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money((row.marketingSalaryTotal ?? 0) + (row.marketingExpenseTotal ?? 0))}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money((row.shippingSalaryTotal ?? 0) + (row.shippingBonusTotal ?? 0))}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money(row.shippingMaterialsTotal ?? 0)}</TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">{money((row.debtServicePaid ?? 0) + (row.capexPaid ?? 0))}</TableCell>
                           </>
                         )}
                       </TableRow>
@@ -466,14 +524,13 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
 
             <MobileOnly>
               <div className="space-y-2">
-                {(data as any[]).map((row, i) => {
+                {rows.map((row, i) => {
                   const isNeg = row.endingBalance < 0;
-                  const label = (row as any).monthLabel ?? `W${(row as any).week}`;
                   return (
                     <Card key={i} className={`border-l-4 ${isNeg ? "border-l-red-400" : "border-l-primary"}`}>
                       <CardContent className="p-3 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-sm">{label}</span>
+                          <span className="font-semibold text-sm">{row.label}</span>
                           <span className={`text-xs font-medium ${isNeg ? "text-red-600" : "text-green-600"}`}>
                             End: {money(row.endingBalance)}
                           </span>
@@ -485,14 +542,14 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                           <div><span className="font-medium">Net:</span> {money(row.netCashFlow)}</div>
                           {!isWeekly && (
                             <>
-                              <div><span className="text-muted-foreground">Rev:</span> {money((row as any).revenueCollected)}</div>
-                              <div><span className="text-muted-foreground">COGS:</span> {money((row as any).cogsPaid)}</div>
-                              <div><span className="text-muted-foreground">OH:</span> {money((row as any).overheadPaid)}</div>
-                              <div><span className="text-muted-foreground">Comm:</span> {money((row as any).commissionsPaid)}</div>
-                              <div><span className="text-muted-foreground">Mktg:</span> {money((row as any).marketingSalaryTotal + (row as any).marketingExpenseTotal)}</div>
-                              <div><span className="text-muted-foreground">Ship L:</span> {money((row as any).shippingSalaryTotal + (row as any).shippingBonusTotal)}</div>
-                              <div><span className="text-muted-foreground">Ship M:</span> {money((row as any).shippingMaterialsTotal)}</div>
-                              <div><span className="text-muted-foreground">Debt/ CapEx:</span> {money((row as any).debtServicePaid + (row as any).capexPaid)}</div>
+                              <div><span className="text-muted-foreground">Rev:</span> {money(row.revenueCollected ?? 0)}</div>
+                              <div><span className="text-muted-foreground">COGS:</span> {money(row.cogsPaid ?? 0)}</div>
+                              <div><span className="text-muted-foreground">OH:</span> {money(row.overheadPaid ?? 0)}</div>
+                              <div><span className="text-muted-foreground">Comm:</span> {money(row.commissionsPaid ?? 0)}</div>
+                              <div><span className="text-muted-foreground">Mktg:</span> {money((row.marketingSalaryTotal ?? 0) + (row.marketingExpenseTotal ?? 0))}</div>
+                              <div><span className="text-muted-foreground">Ship L:</span> {money((row.shippingSalaryTotal ?? 0) + (row.shippingBonusTotal ?? 0))}</div>
+                              <div><span className="text-muted-foreground">Ship M:</span> {money(row.shippingMaterialsTotal ?? 0)}</div>
+                              <div><span className="text-muted-foreground">Debt/ CapEx:</span> {money((row.debtServicePaid ?? 0) + (row.capexPaid ?? 0))}</div>
                             </>
                           )}
                         </div>

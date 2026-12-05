@@ -186,7 +186,7 @@ export function ShippingEmployeesTab({
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] text-muted-foreground">MODEL:</span>
                   <p className={`text-sm font-bold ${state.includeShip ? "text-amber-700" : "text-muted-foreground"}`}>
-                    {state.includeShip ? (state.useShippingRateTable ? "Weight-Based Rate Table" : "Flat Rate Per Channel") : "—"}
+                    {state.includeShip ? (state.useShippingRateTable ? "Retail Weight Table + W/D Flat" : "Flat Rate Per Channel") : "—"}
                   </p>
                 </div>
                 <Button

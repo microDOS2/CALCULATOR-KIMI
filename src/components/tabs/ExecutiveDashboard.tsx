@@ -65,7 +65,21 @@ function KPICard({
 }
 
 function ChannelProfitability({ state, result }: { state: CalculatorState; result: CalculationResult }) {
-  // Per-channel marketing expenses
+  // Monthly packs per channel (from monthlyVolumes, not order quantities)
+  const monthlyPacksR = state.skus.reduce(
+    (sum, sku) => sum + (state.monthlyVolumes.find((v) => v.skuId === sku.id)?.qty ?? 0) * (sku.mixR / 100),
+    0
+  );
+  const monthlyPacksW = state.skus.reduce(
+    (sum, sku) => sum + (state.monthlyVolumes.find((v) => v.skuId === sku.id)?.qty ?? 0) * (sku.mixW / 100),
+    0
+  );
+  const monthlyPacksD = state.skus.reduce(
+    (sum, sku) => sum + (state.monthlyVolumes.find((v) => v.skuId === sku.id)?.qty ?? 0) * (sku.mixD / 100),
+    0
+  );
+
+  // Per-channel marketing expenses (monthly totals)
   const marketingR = state.marketingEnabled
     ? state.marketingExpenses.filter((e) => e.channels.retail).reduce((s, e) => s + e.amount, 0)
     : 0;
@@ -76,39 +90,17 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
     ? state.marketingExpenses.filter((e) => e.channels.distributor).reduce((s, e) => s + e.amount, 0)
     : 0;
 
-  // Per-pack shipping employee bonus (if enabled)
-  const shipBonusPerPack = state.shippingEmployeesEnabled
-    ? state.shippingEmployees.reduce((s, e) => s + (e.perItemBonusEnabled ? e.perItemBonus : 0), 0)
+  // Total monthly shipping employee bonus (not per-channel; allocated by total monthly volume)
+  const shipBonusTotal = state.shippingEmployeesEnabled
+    ? state.shippingEmployees.reduce(
+        (s, e) => s + (e.perItemBonusEnabled ? e.perItemBonus * result.totalMonthlyVolume : 0),
+        0
+      )
     : 0;
 
-  // Monthly volumes
-  const packsR = result.totalPacksR;
-  const packsW = result.totalPacksW;
-  const packsD = result.totalPacksD;
-
-  // Overhead per pack
-  const ohR = result.ohPerPackR;
-  const ohW = result.ohPerPackW;
-  const ohD = result.ohPerPackD;
-
-  // Commission results per channel
+  // Commission results
   const commResults = result.commissionResults;
   const hasCommissionPayout = commResults.totalComm > 0;
-
-  // Total cost per channel
-  const totalCostR = ohR * packsR + marketingR + shipBonusPerPack * packsR;
-  const totalCostW = ohW * packsW + marketingW + shipBonusPerPack * packsW;
-  const totalCostD = ohD * packsD + marketingD + shipBonusPerPack * packsD;
-
-  // Operating profit per channel
-  const opR = result.retail.gp * packsR - totalCostR;
-  const opW = result.wholesale.gp * packsW - totalCostW;
-  const opD = result.distributor.gp * packsD - totalCostD;
-
-  // Per-pack operating profit
-  const opPerPackR = packsR > 0 ? opR / packsR : 0;
-  const opPerPackW = packsW > 0 ? opW / packsW : 0;
-  const opPerPackD = packsD > 0 ? opD / packsD : 0;
 
   const channels = [
     {
@@ -117,11 +109,12 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
       bgColor: "bg-indigo-50",
       gp: result.retail.gp,
       gm: result.retail.gm,
-      ohPerPack: ohR,
+      ohPerPack: result.ohPerPackR,
+      shipPerPack: result.shipPerPack,
       marketing: marketingR,
-      shipBonus: shipBonusPerPack * packsR,
-      totalCost: totalCostR,
-      op: opPerPackR,
+      monthlyPacks: monthlyPacksR,
+      op: result.retail.op,
+      enabled: state.includeR,
     },
     {
       label: "Wholesale",
@@ -129,11 +122,12 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
       bgColor: "bg-teal-50",
       gp: result.wholesale.gp,
       gm: result.wholesale.gm,
-      ohPerPack: ohW,
+      ohPerPack: result.ohPerPackW,
+      shipPerPack: result.shippingPerPackW,
       marketing: marketingW,
-      shipBonus: shipBonusPerPack * packsW,
-      totalCost: totalCostW,
-      op: opPerPackW,
+      monthlyPacks: monthlyPacksW,
+      op: result.wholesale.op,
+      enabled: state.includeW,
     },
     {
       label: "Distributor",
@@ -141,11 +135,12 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
       bgColor: "bg-teal-50",
       gp: result.distributor.gp,
       gm: result.distributor.gm,
-      ohPerPack: ohD,
+      ohPerPack: result.ohPerPackD,
+      shipPerPack: result.shippingPerPackD,
       marketing: marketingD,
-      shipBonus: shipBonusPerPack * packsD,
-      totalCost: totalCostD,
-      op: opPerPackD,
+      monthlyPacks: monthlyPacksD,
+      op: result.distributor.op,
+      enabled: state.includeD,
     },
   ];
 
@@ -154,7 +149,7 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center gap-2">
           Channel Profitability (Operating Profit)
-          <InfoTooltip text="Shows gross profit, overhead allocation, marketing spend, shipping employee bonuses, and final operating profit per pack for each channel. This is the true profit after all variable and allocated fixed costs." label="Channel Operating Profit" />
+          <InfoTooltip text="Shows gross profit, overhead allocation, shipping, marketing spend, and final operating profit per pack for each channel. Uses monthly volume for monthly expense totals. Operating profit is authoritative from the calculator (GP − OH − Shipping)." label="Channel Operating Profit" />
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4">
@@ -170,7 +165,7 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
                   <p className="text-[10px] text-muted-foreground">op. profit / pack</p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center">
                 <div>
                   <p className="text-[10px] text-muted-foreground">GP / pack</p>
                   <p className="text-sm font-medium text-green-600">+{money3(ch.gp)}</p>
@@ -183,21 +178,35 @@ function ChannelProfitability({ state, result }: { state: CalculatorState; resul
                   <p className="text-[10px] text-muted-foreground">OH / pack</p>
                   <p className="text-sm font-medium text-amber-600">-{money3(ch.ohPerPack)}</p>
                 </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Ship / pack</p>
+                  <p className="text-sm font-medium text-cyan-600">-{money3(ch.shipPerPack)}</p>
+                </div>
                 {ch.marketing > 0 && (
                   <div>
                     <p className="text-[10px] text-muted-foreground">Marketing/mo</p>
                     <p className="text-sm font-medium text-pink-600">-{money(ch.marketing)}</p>
                   </div>
                 )}
-                {ch.shipBonus > 0 && (
+                {ch.monthlyPacks > 0 && (
                   <div>
-                    <p className="text-[10px] text-muted-foreground">Ship Bonus/mo</p>
-                    <p className="text-sm font-medium text-cyan-600">-{money(ch.shipBonus)}</p>
+                    <p className="text-[10px] text-muted-foreground">Monthly Vol</p>
+                    <p className="text-sm font-medium text-muted-foreground">{Math.round(ch.monthlyPacks).toLocaleString()}</p>
                   </div>
                 )}
               </div>
             </div>
           ))}
+
+          {/* Shipping employee bonus note */}
+          {shipBonusTotal > 0 && (
+            <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-3">
+              <p className="text-xs text-cyan-700 font-medium flex items-center gap-1">
+                <Truck className="h-3.5 w-3.5" />
+                Shipping Employee Bonus: {money(shipBonusTotal)}/mo (across all channels)
+              </p>
+            </div>
+          )}
 
           {/* Commission note */}
           {hasCommissionPayout && (
@@ -341,15 +350,41 @@ export function ExecutiveDashboard({ state, result }: ExecutiveDashboardProps) {
           trend={result.distributor.gp > 0 ? "up" : "down"}
         />
         <KPICard
-          title="Shipping / Pack"
+          title="Retail Shipping / Pack"
           value={money3(result.shipPerPack)}
-          subtitle="Per-unit logistics cost"
+          subtitle="Per-unit logistics cost (retail)"
           icon={Truck}
           color="bg-amber-500"
           trend={result.shipPerPack < 5 ? "up" : "down"}
           benchmark={formatBenchmarkRange("shippingCostPerPack")}
         />
       </div>
+
+      {/* Additional shipping KPIs for B2B channels */}
+      {(state.includeW || state.includeD) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {state.includeW && (
+            <KPICard
+              title="Wholesale Shipping / Pack"
+              value={money3(result.shippingPerPackW)}
+              subtitle="Per-unit logistics cost (wholesale)"
+              icon={Truck}
+              color="bg-teal-500"
+              trend={result.shippingPerPackW < 5 ? "up" : "down"}
+            />
+          )}
+          {state.includeD && (
+            <KPICard
+              title="Distributor Shipping / Pack"
+              value={money3(result.shippingPerPackD)}
+              subtitle="Per-unit logistics cost (distributor)"
+              icon={Truck}
+              color="bg-teal-600"
+              trend={result.shippingPerPackD < 5 ? "up" : "down"}
+            />
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card>

@@ -18,6 +18,7 @@ import { calculate, createDefaultPackaging } from "@/lib/calculator";
 import { useSensitivity } from "./useSensitivity";
 import { useUndoRedo } from "./useUndoRedo";
 import { diffState, createAuditEntry, trimAuditLog } from "@/lib/audit";
+import JSONCrush from "jsoncrush";
 import LZString from "lz-string";
 
 let uidCounter = 0;
@@ -103,7 +104,7 @@ const defaultThirdPartyCompanies: ThirdPartyCompany[] = [
   },
 ];
 
-const createDefaultState = (): CalculatorState => {
+export const createDefaultState = (): CalculatorState => {
   const skuId1 = uid();
   return {
     schemaVersion: 2,
@@ -275,29 +276,56 @@ const createDefaultState = (): CalculatorState => {
   };
 };
 
-// v2: LZ-String compressed URLs (shorter)
+// v3: omit unchanged top-level defaults, then JSONCrush + LZ-String.
+// v2 (c~) and v1 links remain readable for backward compatibility.
 const URL_PREFIX_V2 = "c~";
+const URL_PREFIX_V3 = "d~";
+export const MAX_SHARE_URL_LENGTH = 30_000;
 
-const encodeState = (state: CalculatorState): string => {
+const omitUnchangedDefaults = (state: CalculatorState): Partial<CalculatorState> => {
+  const defaults = createDefaultState();
+  const compact: Partial<CalculatorState> = {};
+
+  (Object.keys(state) as (keyof CalculatorState)[]).forEach((key) => {
+    if (JSON.stringify(state[key]) !== JSON.stringify(defaults[key])) {
+      Object.assign(compact, { [key]: state[key] });
+    }
+  });
+  return compact;
+};
+
+export const encodeState = (state: CalculatorState): string => {
   try {
-    const json = JSON.stringify(state);
-    return URL_PREFIX_V2 + LZString.compressToBase64(json);
+    const compact = omitUnchangedDefaults(state);
+    const crushed = JSONCrush.crush(JSON.stringify(compact));
+    return URL_PREFIX_V3 + LZString.compressToBase64(crushed);
   } catch {
     return "";
   }
 };
 
-const decodeState = (hash: string): CalculatorState | null => {
+export const decodeState = (hash: string): CalculatorState | null => {
   const raw = hash.replace(/^#/, "");
   if (!raw) return null;
 
-  // v2: LZ-String compressed
+  if (raw.startsWith(URL_PREFIX_V3)) {
+    try {
+      const crushed = LZString.decompressFromBase64(raw.slice(URL_PREFIX_V3.length));
+      if (!crushed) return null;
+      const compact = JSON.parse(JSONCrush.uncrush(crushed)) as Partial<CalculatorState> | null;
+      if (!compact || typeof compact !== "object" || Array.isArray(compact)) return null;
+      return { ...createDefaultState(), ...compact };
+    } catch {
+      return null;
+    }
+  }
+
+  // v2: LZ-String compressed JSON
   if (raw.startsWith(URL_PREFIX_V2)) {
     try {
-      const compressed = raw.slice(URL_PREFIX_V2.length);
-      const json = LZString.decompressFromBase64(compressed);
+      const json = LZString.decompressFromBase64(raw.slice(URL_PREFIX_V2.length));
       if (!json) return null;
-      return JSON.parse(json);
+      return JSON.parse(json) as CalculatorState;
     } catch {
       return null;
     }
@@ -306,7 +334,7 @@ const decodeState = (hash: string): CalculatorState | null => {
   // v1: Legacy base64+encodeURIComponent (backward compatible)
   try {
     const json = decodeURIComponent(atob(raw));
-    return JSON.parse(json);
+    return JSON.parse(json) as CalculatorState;
   } catch {
     return null;
   }
@@ -318,7 +346,7 @@ const CURRENT_SCHEMA_VERSION = 2;
  * Migration runner: takes any decoded/loaded state and ensures it matches
  * the current schema version. Each new schema bump adds a case here.
  */
-const migrateState = (raw: Partial<CalculatorState>): CalculatorState => {
+export const migrateState = (raw: Partial<CalculatorState>): CalculatorState => {
   const defaults = createDefaultState();
   // v0 -> v1: Add schemaVersion, per-SKU packaging, subscriptionPlans,
   //           cashFlow fields, capitalExpenditures, debtServiceMonthly
@@ -388,11 +416,12 @@ const loadScenarios = (): Scenario[] => {
   }
 };
 
-const saveScenarios = (list: Scenario[]) => {
+const saveScenarios = (list: Scenario[]): string | null => {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(list));
+    return null;
   } catch {
-    // ignore
+    return "Browser storage is full or unavailable; scenario changes were not saved.";
   }
 };
 
@@ -411,6 +440,8 @@ export function useCalculator() {
   // Recovery: check for auto-saved state on mount
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveredState, setRecoveredState] = useState<CalculatorState | null>(null);
+  const [shareUrlTooLong, setShareUrlTooLong] = useState(false);
+  const [persistenceError, setPersistenceError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -445,10 +476,17 @@ export function useCalculator() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      if (typeof window === "undefined") return;
       const encoded = encodeState(state);
-      if (encoded && typeof window !== "undefined") {
-        window.history.replaceState(null, "", `#${encoded}`);
+      const nextHash = encoded ? `#${encoded}` : "";
+      if (!nextHash || nextHash.length > MAX_SHARE_URL_LENGTH) {
+        setShareUrlTooLong(true);
+        return;
       }
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, "", nextHash);
+      }
+      setShareUrlTooLong(false);
     }, 500);
     return () => clearTimeout(timer);
   }, [state]);
@@ -466,12 +504,23 @@ export function useCalculator() {
     const timer = setInterval(() => {
       try {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(state));
+        setPersistenceError(null);
       } catch {
-        // ignore
+        setPersistenceError("Browser storage is full or unavailable; latest changes were not auto-saved.");
       }
     }, 30000);
     return () => clearInterval(timer);
   }, [state]);
+
+  const updateWithAudit = useCallback((updater: (prev: CalculatorState) => CalculatorState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      const changes = diffState(prev, next);
+      return changes.length > 0
+        ? { ...next, auditLog: trimAuditLog([...prev.auditLog, ...changes]) }
+        : next;
+    });
+  }, [setState]);
 
   const updateState = useCallback((patch: Partial<CalculatorState>) => {
     setState((prev) => {
@@ -495,7 +544,7 @@ export function useCalculator() {
       }
       return next;
     });
-  }, []);
+  }, [setState]);
 
   // SKU
   const addSKU = useCallback(() => {
@@ -520,7 +569,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeSKU = useCallback((id: string) => {
     setState((prev) => {
@@ -534,23 +583,23 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateSKU = useCallback((id: string, patch: Partial<SKU>) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       skus: prev.skus.map((s) => (s.id === id ? { ...s, ...patch } : s)),
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   const updateOrderQty = useCallback((skuId: string, qty: number) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       order: prev.order.map((o) =>
         o.skuId === skuId ? { ...o, qty: Math.max(0, qty) } : o
       ),
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   // Ingredients
   const addIngredient = useCallback(() => {
@@ -566,25 +615,25 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const setIngredients = useCallback((ingredients: Ingredient[]) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       ingredients,
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   const updateIngredient = useCallback(
     (id: string, patch: Partial<Ingredient>) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         ingredients: prev.ingredients.map((i) =>
           i.id === id ? { ...i, ...patch } : i
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const removeIngredient = useCallback((id: string) => {
@@ -597,7 +646,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   // Packaging (per-SKU)
   const addPackagingLayer = useCallback((skuId: string) => {
@@ -615,11 +664,11 @@ export function useCalculator() {
           : s
       ),
     }));
-  }, []);
+  }, [setState]);
 
   const updatePackagingLayer = useCallback(
     (skuId: string, layerId: string, patch: Partial<PackagingLayer>) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         skus: prev.skus.map((s) =>
           s.id === skuId
@@ -633,7 +682,7 @@ export function useCalculator() {
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const removePackagingLayer = useCallback((skuId: string, layerId: string) => {
@@ -645,7 +694,7 @@ export function useCalculator() {
           : s
       ),
     }));
-  }, []);
+  }, [setState]);
 
   // Subscriptions
   const addSubscriptionPlan = useCallback(() => {
@@ -673,18 +722,18 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateSubscriptionPlan = useCallback(
     (id: string, patch: Partial<import("@/types/calculator").SubscriptionPlan>) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         subscriptionPlans: prev.subscriptionPlans.map((p) =>
           p.id === id ? { ...p, ...patch } : p
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const removeSubscriptionPlan = useCallback((id: string) => {
@@ -697,7 +746,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const addSubscriptionItem = useCallback((planId: string, skuId: string, skuName: string) => {
     setState((prev) => ({
@@ -711,11 +760,11 @@ export function useCalculator() {
           : p
       ),
     }));
-  }, []);
+  }, [setState]);
 
   const updateSubscriptionItem = useCallback(
     (planId: string, skuId: string, patch: { packsPerMonth?: number }) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         subscriptionPlans: prev.subscriptionPlans.map((p) =>
           p.id === planId
@@ -729,7 +778,7 @@ export function useCalculator() {
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const removeSubscriptionItem = useCallback((planId: string, skuId: string) => {
@@ -741,7 +790,7 @@ export function useCalculator() {
           : p
       ),
     }));
-  }, []);
+  }, [setState]);
 
   // Overhead
   const addOverhead = useCallback(() => {
@@ -753,18 +802,18 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateOverhead = useCallback(
     (id: string, patch: Partial<OverheadItem>) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         overhead: prev.overhead.map((o) =>
           o.id === id ? { ...o, ...patch } : o
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const removeOverhead = useCallback((id: string) => {
@@ -777,7 +826,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   // Marketing
   const addMarketingEmployee = useCallback(() => {
@@ -790,7 +839,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeMarketingEmployee = useCallback((id: string) => {
     setState((prev) => {
@@ -802,14 +851,14 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateMarketingEmployee = useCallback((id: string, patch: Partial<MarketingEmployee>) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       marketingEmployees: prev.marketingEmployees.map((e) => e.id === id ? { ...e, ...patch } : e),
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   const addMarketingExpense = useCallback(() => {
     setState((prev) => {
@@ -820,7 +869,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeMarketingExpense = useCallback((id: string) => {
     setState((prev) => {
@@ -832,14 +881,14 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateMarketingExpense = useCallback((id: string, patch: Partial<MarketingExpense>) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       marketingExpenses: prev.marketingExpenses.map((e) => e.id === id ? { ...e, ...patch } : e),
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   // Shipping Employees
   const addShippingEmployee = useCallback(() => {
@@ -852,7 +901,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeShippingEmployee = useCallback((id: string) => {
     setState((prev) => {
@@ -864,14 +913,14 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateShippingEmployee = useCallback((id: string, patch: Partial<ShippingEmployee>) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       shippingEmployees: prev.shippingEmployees.map((e) => e.id === id ? { ...e, ...patch } : e),
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   // Shipping Materials
   const addShippingMaterial = useCallback(() => {
@@ -883,7 +932,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeShippingMaterial = useCallback((id: string) => {
     setState((prev) => {
@@ -895,25 +944,25 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateShippingMaterial = useCallback((id: string, patch: Partial<ShippingMaterial>) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       shippingMaterials: prev.shippingMaterials.map((m) => m.id === id ? { ...m, ...patch } : m),
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   const updateMonthlyVolume = useCallback(
     (skuId: string, qty: number) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         monthlyVolumes: prev.monthlyVolumes.map((m) =>
           m.skuId === skuId ? { ...m, qty: Math.max(0, qty) } : m
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   // Commissions
@@ -943,7 +992,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeVP = useCallback((id: string) => {
     setState((prev) => {
@@ -961,12 +1010,13 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateVP = useCallback(
     (id: string, patch: Partial<CommissionState["vps"][0]>) => {
-      const { chR: _, ...safePatch } = patch;
-      setState((prev) => ({
+      const safePatch = { ...patch };
+      delete safePatch.chR;
+      updateWithAudit((prev) => ({
         ...prev,
         commissions: {
           ...prev.commissions,
@@ -976,7 +1026,7 @@ export function useCalculator() {
         },
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const addRSM = useCallback(() => {
@@ -1005,7 +1055,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeRSM = useCallback((id: string) => {
     setState((prev) => {
@@ -1023,12 +1073,13 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateRSM = useCallback(
     (id: string, patch: Partial<CommissionState["rsms"][0]>) => {
-      const { chR: _, ...safePatch } = patch;
-      setState((prev) => ({
+      const safePatch = { ...patch };
+      delete safePatch.chR;
+      updateWithAudit((prev) => ({
         ...prev,
         commissions: {
           ...prev.commissions,
@@ -1038,7 +1089,7 @@ export function useCalculator() {
         },
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const addSP = useCallback(() => {
@@ -1071,7 +1122,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeSP = useCallback((id: string) => {
     setState((prev) => {
@@ -1086,12 +1137,13 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateSP = useCallback(
     (id: string, patch: Partial<CommissionState["sps"][0]>) => {
-      const { chR: _, ...safePatch } = patch;
-      setState((prev) => ({
+      const safePatch = { ...patch };
+      delete safePatch.chR;
+      updateWithAudit((prev) => ({
         ...prev,
         commissions: {
           ...prev.commissions,
@@ -1101,7 +1153,7 @@ export function useCalculator() {
         },
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const addBonus = useCallback((spId: string) => {
@@ -1122,11 +1174,11 @@ export function useCalculator() {
         ),
       },
     }));
-  }, []);
+  }, [setState]);
 
   const updateBonus = useCallback(
     (spId: string, bonusId: string, patch: { metric?: string; thresh?: number; amt?: number }) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         commissions: {
           ...prev.commissions,
@@ -1150,7 +1202,7 @@ export function useCalculator() {
         },
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const removeBonus = useCallback((spId: string, bonusId: string) => {
@@ -1165,12 +1217,13 @@ export function useCalculator() {
         ),
       },
     }));
-  }, []);
+  }, [setState]);
 
   const updatePresident = useCallback(
     (patch: Partial<CommissionState["president"]>) => {
-      const { chR: _, ...safePatch } = patch;
-      setState((prev) => ({
+      const safePatch = { ...patch };
+      delete safePatch.chR;
+      updateWithAudit((prev) => ({
         ...prev,
         commissions: {
           ...prev.commissions,
@@ -1178,25 +1231,25 @@ export function useCalculator() {
         },
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   // Third Party
   const updateThirdParty = useCallback(
     (companyName: string, patch: Partial<ThirdPartyCompany>) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         thirdPartyCompanies: prev.thirdPartyCompanies.map((c) =>
           c.name === companyName ? { ...c, ...patch } : c
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   const updateThirdPartyItem = useCallback(
     (companyName: string, itemName: string, cost: number) => {
-      setState((prev) => ({
+      updateWithAudit((prev) => ({
         ...prev,
         thirdPartyCompanies: prev.thirdPartyCompanies.map((c) =>
           c.name === companyName
@@ -1210,7 +1263,7 @@ export function useCalculator() {
         ),
       }));
     },
-    []
+    [updateWithAudit]
   );
 
   // Overrides
@@ -1234,7 +1287,7 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const removeOverride = useCallback((id: string) => {
     setState((prev) => {
@@ -1246,16 +1299,16 @@ export function useCalculator() {
         auditLog: trimAuditLog([...prev.auditLog, entry]),
       };
     });
-  }, []);
+  }, [setState]);
 
   const updateOverride = useCallback((id: string, patch: Partial<OverrideEntry>) => {
-    setState((prev) => ({
+    updateWithAudit((prev) => ({
       ...prev,
       overrides: prev.overrides.map((o) =>
         o.id === id ? { ...o, ...patch } : o
       ),
     }));
-  }, []);
+  }, [updateWithAudit]);
 
   // Scenarios
   const [scenarios, setScenarios] = useState<Scenario[]>(loadScenarios);
@@ -1270,28 +1323,31 @@ export function useCalculator() {
         inputs: JSON.parse(JSON.stringify(state)),
       };
       const next = [scenario, ...scenarios].slice(0, 50);
-      setScenarios(next);
-      saveScenarios(next);
+      const error = saveScenarios(next);
+      setPersistenceError(error);
+      if (!error) setScenarios(next);
     },
     [state, scenarios]
   );
 
   const loadScenario = useCallback((scenario: Scenario) => {
     setState(migrateState(scenario.inputs));
-  }, []);
+  }, [setState]);
 
   const deleteScenario = useCallback(
     (id: string) => {
       const next = scenarios.filter((s) => s.id !== id);
-      setScenarios(next);
-      saveScenarios(next);
+      const error = saveScenarios(next);
+      setPersistenceError(error);
+      if (!error) setScenarios(next);
     },
     [scenarios]
   );
 
   const clearScenarios = useCallback(() => {
-    setScenarios([]);
-    saveScenarios([]);
+    const error = saveScenarios([]);
+    setPersistenceError(error);
+    if (!error) setScenarios([]);
   }, []);
 
   const toggleUnitSystem = useCallback(() => {
@@ -1299,7 +1355,7 @@ export function useCalculator() {
       ...prev,
       unitSystem: prev.unitSystem === 'mg' ? 'oz' : 'mg',
     }));
-  }, []);
+  }, [setState]);
 
   const resetAll = useCallback(() => {
     resetHistory(createDefaultState());
@@ -1321,6 +1377,8 @@ export function useCalculator() {
   return {
     state,
     result,
+    shareUrlTooLong,
+    persistenceError,
     unitSystem: state.unitSystem,
     toggleUnitSystem,
     updateState,

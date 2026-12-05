@@ -1,6 +1,10 @@
 import type { CalculationResult } from "@/types/calculator";
 import { money, money3, pct } from "@/lib/calculator";
 
+interface JsPDFWithAutoTable {
+  lastAutoTable?: { finalY: number };
+}
+
 export const exportResultCSV = (result: CalculationResult, label: string) => {
   const rows = [
     ["Metric", "Value"],
@@ -107,7 +111,7 @@ export const exportPDF = async (result: CalculationResult, label: string) => {
       margin: { left: 14, right: 14 },
     });
 
-    y = (doc as any).lastAutoTable.finalY + 10;
+    y = ((doc as unknown as JsPDFWithAutoTable).lastAutoTable?.finalY ?? y) + 10;
 
     // Channel Profitability
     doc.setFontSize(12);
@@ -131,7 +135,7 @@ export const exportPDF = async (result: CalculationResult, label: string) => {
       margin: { left: 14, right: 14 },
     });
 
-    y = (doc as any).lastAutoTable.finalY + 10;
+    y = ((doc as unknown as JsPDFWithAutoTable).lastAutoTable?.finalY ?? y) + 10;
 
     // Cost Breakdown
     doc.setFontSize(12);
@@ -153,7 +157,7 @@ export const exportPDF = async (result: CalculationResult, label: string) => {
       margin: { left: 14, right: 14 },
     });
 
-    y = (doc as any).lastAutoTable.finalY + 10;
+    y = ((doc as unknown as JsPDFWithAutoTable).lastAutoTable?.finalY ?? y) + 10;
 
     // Break-Even Analysis
     if (y < 250) {

@@ -27,7 +27,7 @@ function enforceMix(key: "mixR" | "mixW" | "mixD", value: number, sku: SKU): Par
   const others = (["mixR", "mixW", "mixD"] as const).filter((k) => k !== key);
   const rem = 100 - clamped;
   const currentOtherTotal = others.reduce((sum, k) => sum + (sku[k] || 0), 0);
-  let result: Partial<SKU> = { [key]: clamped };
+  const result: Partial<SKU> = { [key]: clamped };
   if (currentOtherTotal === 0) {
     const split = rem / others.length;
     others.forEach((k) => (result[k] = Math.round(split * 10) / 10));
@@ -102,7 +102,10 @@ export function ProductTab({
                     />
                   </Label>
                   <Input type="number" step="0.01" min={0} value={sku.retailPrice}
-                    onChange={(e) => updateSKU(sku.id, { retailPrice: Number(e.target.value) })} className="h-8" />
+                    onChange={(e) => updateSKU(sku.id, { retailPrice: Math.max(0, Number(e.target.value)) })} className="h-8" />
+                  {sku.retailPrice === 0 && (
+                    <p className="text-xs text-amber-700">A $0 price produces no revenue and makes margin percentages unavailable.</p>
+                  )}
                 </div>
                 <div className="flex items-end">
                   <Button size="sm" variant="ghost" className="text-destructive"

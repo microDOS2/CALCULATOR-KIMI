@@ -3,6 +3,7 @@
 // state slices here and extend CalculatorState via module augmentation.
 // This prevents every new feature from touching core types.
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ModuleState {
   // Placeholder for future modules.
   // Phase 2.1: moqTiers?: MoqTierConfig[];

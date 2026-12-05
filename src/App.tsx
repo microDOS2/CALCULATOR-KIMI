@@ -113,6 +113,20 @@ function App() {
       />
 
       <main className="container mx-auto py-6 px-4 sm:px-6">
+        {(calc.shareUrlTooLong || calc.persistenceError) && (
+          <div className="mb-4 space-y-2" aria-live="polite">
+            {calc.shareUrlTooLong && (
+              <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                This scenario is too large for a reliable share URL. Your last valid link was preserved; save a scenario file or reduce the model before sharing.
+              </div>
+            )}
+            {calc.persistenceError && (
+              <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                {calc.persistenceError}
+              </div>
+            )}
+          </div>
+        )}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6 !overflow-visible">
           <TabsList className="w-full flex-wrap h-auto gap-1 bg-transparent !overflow-visible">
             {/* Group 1: Foundation — Blue */}

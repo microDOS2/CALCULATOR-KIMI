@@ -16,113 +16,118 @@ interface ChannelsTabProps {
   mode?: 'all' | 'b2c' | 'b2b';
 }
 
+interface ChannelCardProps {
+  title: string;
+  calc: CalculationResult["retail"];
+  priceLabel: string;
+  priceFormula: string;
+  result: CalculationResult;
+  extra?: React.ReactNode;
+}
+
+const ChannelCard = ({
+  title,
+  calc,
+  priceLabel,
+  priceFormula,
+  result,
+  extra,
+}: ChannelCardProps) => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="text-sm">{title}</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      <FormulaTooltip
+        label={`${title} Price`}
+        formula={priceFormula}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">{priceLabel}</span>
+          <span className="font-bold tabular-nums">{money3(calc.price)}</span>
+        </div>
+      </FormulaTooltip>
+
+      <FormulaTooltip
+        label="Gross Margin %"
+        formula={`GP / Price = ${money3(calc.gp)} / ${money3(calc.price)} = ${pct(calc.gm)}`}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">Gross Margin %</span>
+          <span className="font-medium tabular-nums">{pct(calc.gm)}</span>
+        </div>
+      </FormulaTooltip>
+
+      <FormulaTooltip
+        label="Revenue / Pack"
+        formula={`Price per pack = ${money3(calc.price)}`}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">Revenue / Pack</span>
+          <span className="font-medium tabular-nums">{money3(calc.price)}</span>
+        </div>
+      </FormulaTooltip>
+
+      <FormulaTooltip
+        label="Gross Profit / Pack"
+        formula={`Revenue − COGS = ${money3(calc.price)} − ${money3(result.cogsPerPack)} = ${money3(calc.gp)}`}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">Gross Profit / Pack</span>
+          <span className="font-medium tabular-nums">{money3(calc.gp)}</span>
+        </div>
+      </FormulaTooltip>
+
+      <FormulaTooltip
+        label="Operating Profit / Pack"
+        formula={`GP − Overhead − Shipping = ${money3(calc.gp)} − ${money3(title === "Retail" ? result.ohPerPackR : title === "Wholesale" ? result.ohPerPackW : result.ohPerPackD)} − ${title === "Retail" ? money3(result.shipPerPack) : title === "Wholesale" ? money3(result.shippingPerPackW) : money3(result.shippingPerPackD)} = ${money3(calc.op)}`}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">Operating Profit / Pack</span>
+          <span className="font-medium tabular-nums">{money3(calc.op)}</span>
+        </div>
+      </FormulaTooltip>
+
+      <FormulaTooltip
+        label="Operating Margin %"
+        formula={`OP / Price = ${money3(calc.op)} / ${money3(calc.price)} = ${pct(calc.om)}`}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">Operating Margin %</span>
+          <span className="font-medium tabular-nums">{pct(calc.om)}</span>
+        </div>
+      </FormulaTooltip>
+
+      <FormulaTooltip
+        label="Cost / Unit"
+        formula={`COGS / Units per Pack = ${money3(result.cogsPerPack)} / ${result.weightedUnitsPerPack.toFixed(1)} = ${money3(calc.costPerUnit)}`}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">Cost / Unit</span>
+          <span className="font-medium tabular-nums">{money3(calc.costPerUnit)}</span>
+        </div>
+      </FormulaTooltip>
+
+      <FormulaTooltip
+        label="Profit / Unit"
+        formula={`OP / Units per Pack = ${money3(calc.op)} / ${result.weightedUnitsPerPack.toFixed(1)} = ${money3(calc.profitPerUnit)}`}
+      >
+        <div className="flex justify-between items-center cursor-help">
+          <span className="text-sm text-muted-foreground">Profit / Unit</span>
+          <span className="font-medium tabular-nums">{money3(calc.profitPerUnit)}</span>
+        </div>
+      </FormulaTooltip>
+
+      {extra}
+    </CardContent>
+  </Card>
+);
+
 export function ChannelsTab({ state, result, updateState, mode = 'all' }: ChannelsTabProps) {
   const showRetail = mode === 'b2c' || mode === 'all';
   const showWholesale = mode === 'b2b' || mode === 'all';
   const showDistributor = mode === 'b2b' || mode === 'all';
   const showTools = mode === 'b2c' || mode === 'all';
-  const ChannelCard = ({
-    title,
-    calc,
-    priceLabel,
-    priceFormula,
-    extra,
-  }: {
-    title: string;
-    calc: CalculationResult["retail"];
-    priceLabel: string;
-    priceFormula: string;
-    extra?: React.ReactNode;
-  }) => (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <FormulaTooltip
-          label={`${title} Price`}
-          formula={priceFormula}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">{priceLabel}</span>
-            <span className="font-bold tabular-nums">{money3(calc.price)}</span>
-          </div>
-        </FormulaTooltip>
-
-        <FormulaTooltip
-          label="Gross Margin %"
-          formula={`GP / Price = ${money3(calc.gp)} / ${money3(calc.price)} = ${pct(calc.gm)}`}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">Gross Margin %</span>
-            <span className="font-medium tabular-nums">{pct(calc.gm)}</span>
-          </div>
-        </FormulaTooltip>
-
-        <FormulaTooltip
-          label="Revenue / Pack"
-          formula={`Price per pack = ${money3(calc.price)}`}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">Revenue / Pack</span>
-            <span className="font-medium tabular-nums">{money3(calc.price)}</span>
-          </div>
-        </FormulaTooltip>
-
-        <FormulaTooltip
-          label="Gross Profit / Pack"
-          formula={`Revenue − COGS = ${money3(calc.price)} − ${money3(result.cogsPerPack)} = ${money3(calc.gp)}`}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">Gross Profit / Pack</span>
-            <span className="font-medium tabular-nums">{money3(calc.gp)}</span>
-          </div>
-        </FormulaTooltip>
-
-        <FormulaTooltip
-          label="Operating Profit / Pack"
-          formula={`GP − Overhead − Shipping = ${money3(calc.gp)} − ${money3(title === "Retail" ? result.ohPerPackR : title === "Wholesale" ? result.ohPerPackW : result.ohPerPackD)} − ${title === "Retail" ? money3(result.shipPerPack) : title === "Wholesale" ? money3(result.shippingPerPackW) : money3(result.shippingPerPackD)} = ${money3(calc.op)}`}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">Operating Profit / Pack</span>
-            <span className="font-medium tabular-nums">{money3(calc.op)}</span>
-          </div>
-        </FormulaTooltip>
-
-        <FormulaTooltip
-          label="Operating Margin %"
-          formula={`OP / Price = ${money3(calc.op)} / ${money3(calc.price)} = ${pct(calc.om)}`}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">Operating Margin %</span>
-            <span className="font-medium tabular-nums">{pct(calc.om)}</span>
-          </div>
-        </FormulaTooltip>
-
-        <FormulaTooltip
-          label="Cost / Unit"
-          formula={`COGS / Units per Pack = ${money3(result.cogsPerPack)} / ${result.weightedUnitsPerPack.toFixed(1)} = ${money3(calc.costPerUnit)}`}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">Cost / Unit</span>
-            <span className="font-medium tabular-nums">{money3(calc.costPerUnit)}</span>
-          </div>
-        </FormulaTooltip>
-
-        <FormulaTooltip
-          label="Profit / Unit"
-          formula={`OP / Units per Pack = ${money3(calc.op)} / ${result.weightedUnitsPerPack.toFixed(1)} = ${money3(calc.profitPerUnit)}`}
-        >
-          <div className="flex justify-between items-center cursor-help">
-            <span className="text-sm text-muted-foreground">Profit / Unit</span>
-            <span className="font-medium tabular-nums">{money3(calc.profitPerUnit)}</span>
-          </div>
-        </FormulaTooltip>
-
-        {extra}
-      </CardContent>
-    </Card>
-  );
 
   const noChannelsSelected = !state.includeR && !state.includeW && !state.includeD;
 
@@ -188,6 +193,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               calc={result.retail}
               priceLabel="Price = Retail"
               priceFormula={`Retail price as entered = ${money3(result.retail.price)}`}
+              result={result}
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="flex items-center gap-2">
@@ -200,7 +206,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
             />)}<span data-shipping-extracted />
 
           {/* Per-Channel Shipping Costs — STANDALONE */}
-          {state.includeShip && !state.useShippingRateTable && (
+          {state.includeShip && (
             <Card className="border-l-4 border-l-amber-400 shadow-md bg-gradient-to-br from-amber-50 via-white to-white dark:from-amber-950/20 dark:via-transparent dark:to-transparent">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm flex items-center gap-2">
@@ -227,13 +233,18 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     </div>
                     <p className="text-[10px] text-muted-foreground">Individual packages to end consumers</p>
                     <Input
-                      type="number" step="0.01" className="h-8"
+                      type="number" min="0" step="0.01" className="h-8"
                       value={state.shippingPerPack}
-                      onChange={(e) => updateState({ shippingPerPack: Number(e.target.value) })}
+                      disabled={state.useShippingRateTable}
+                      onChange={(e) => updateState({ shippingPerPack: Math.max(0, Number(e.target.value)) })}
                     />
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">Default: $2.50</span>
-                    </div>
+                    {state.useShippingRateTable ? (
+                      <span className="text-[10px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded font-medium">Retail weight table active</span>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">Default: $2.50</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Wholesale — must be defined */}
@@ -248,9 +259,9 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     </div>
                     <p className="text-[10px] text-muted-foreground">Pallets or large boxes to retailers</p>
                     <Input
-                      type="number" step="0.01" className="h-8"
+                      type="number" min="0" step="0.01" className="h-8"
                       value={state.shippingPerPackW}
-                      onChange={(e) => updateState({ shippingPerPackW: Number(e.target.value) })}
+                      onChange={(e) => updateState({ shippingPerPackW: Math.max(0, Number(e.target.value)) })}
                       placeholder="Enter cost..."
                     />
                     {state.shippingPerPackW === 0 ? (
@@ -275,9 +286,9 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     </div>
                     <p className="text-[10px] text-muted-foreground">Freight to distribution centers</p>
                     <Input
-                      type="number" step="0.01" className="h-8"
+                      type="number" min="0" step="0.01" className="h-8"
                       value={state.shippingPerPackD}
-                      onChange={(e) => updateState({ shippingPerPackD: Number(e.target.value) })}
+                      onChange={(e) => updateState({ shippingPerPackD: Math.max(0, Number(e.target.value)) })}
                       placeholder="Enter cost..."
                     />
                     {state.shippingPerPackD === 0 ? (
@@ -313,13 +324,14 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               calc={result.wholesale}
               priceLabel="Retail − Discount"
               priceFormula={`Retail × (1 − Wholesale Discount%) = ${money3(result.retail.price)} × (1 − ${state.wDisc}%) = ${money3(result.wholesale.price)}`}
+              result={result}
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Wholesale Discount %</Label>
-                    <Input type="number" step="0.01" className="h-7"
+                    <Input type="number" min="0" max="100" step="0.01" className="h-7"
                       value={state.wDisc}
-                      onChange={(e) => updateState({ wDisc: Number(e.target.value) })} />
+                      onChange={(e) => updateState({ wDisc: Math.min(100, Math.max(0, Number(e.target.value))) })} />
                     {state.wDisc === 50 && <span className="text-xs text-muted-foreground">Keystone pricing</span>}
                   </div>
                   <FormulaTooltip
@@ -340,13 +352,14 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               calc={result.distributor}
               priceLabel="Wholesale − Discount"
               priceFormula={`Wholesale × (1 − Distributor Discount%) = ${money3(result.wholesale.price)} × (1 − ${state.dDisc}%) = ${money3(result.distributor.price)}`}
+              result={result}
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Distributor Discount %</Label>
-                    <Input type="number" step="0.01" className="h-7"
+                    <Input type="number" min="0" max="100" step="0.01" className="h-7"
                       value={state.dDisc}
-                      onChange={(e) => updateState({ dDisc: Number(e.target.value) })} />
+                      onChange={(e) => updateState({ dDisc: Math.min(100, Math.max(0, Number(e.target.value))) })} />
                   </div>
                   <FormulaTooltip
                     label="Distributor Profit / Pack"
@@ -380,7 +393,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
           {/* Advanced Tool Cards */}
           <div className="flex items-center gap-2 py-1 mt-2">
             <div className="h-0.5 flex-1 bg-gradient-to-r from-sky-300 via-emerald-300 to-transparent" />
-            <span className="text-xs font-bold text-sky-600 uppercase tracking-wider bg-sky-100 px-2 py-0.5 rounded">Shipping & Tax Tools</span>
+            <span className="text-xs font-bold text-sky-600 uppercase tracking-wider bg-sky-100 px-2 py-0.5 rounded">Shipping &amp; Tax Tools</span>
             <div className="h-0.5 flex-1 bg-gradient-to-l from-emerald-300 via-sky-300 to-transparent" />
           </div>
 
@@ -390,11 +403,11 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Truck className="h-5 w-5 text-sky-500" />
-                  Weight-Based Shipping Rates
-                  <span className="bg-sky-100 text-sky-700 text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider">Tool</span>
+                  Weight-Based Shipping Rates (Retail)
+                  <span className="bg-sky-100 text-sky-700 text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider">Retail Tool</span>
                   <InfoTooltip
-                    text="Carrier-like pricing based on your total package weight (ingredients + all packaging layers). When enabled, the flat shipping rate is ignored and the rate table determines shipping cost per pack."
-                    label="Weight-Based Shipping"
+                    text="Carrier-like retail pricing based on total package weight (ingredients + all packaging layers). When enabled, the table replaces only the retail flat rate. Wholesale and distributor continue using their editable flat per-pack rates above."
+                    label="Retail Weight-Based Shipping"
                   />
                 </CardTitle>
               </CardHeader>
@@ -404,13 +417,19 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     checked={state.useShippingRateTable}
                     onCheckedChange={(v) => updateState({ useShippingRateTable: !!v })}
                   />
-                  <span className="text-sm font-medium">Enable weight-based rates</span>
+                  <span className="text-sm font-medium">Enable retail weight-based rates</span>
                 </div>
                 {state.useShippingRateTable && (
                   <>
                     <div className="text-xs text-muted-foreground bg-primary/5 rounded p-2">
-                      Package weight: <strong>{(result.totalUnitWeightPerPack).toFixed(1)}g</strong> → Current rate: <strong>{money3(result.shipPerPack)}</strong>
+                      Package weight: <strong>{(result.totalUnitWeightPerPack).toFixed(1)}g</strong> → Current retail rate: <strong>{money3(result.shipPerPack)}</strong>
                     </div>
+                    {state.shippingRateBrackets.length > 0 && result.totalUnitWeightPerPack > Math.max(...state.shippingRateBrackets.map((b) => b.maxWeightGrams)) && (
+                      <div className="flex items-start gap-2 rounded bg-amber-50 p-2 text-xs text-amber-800">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        This pack exceeds the highest bracket. The last bracket rate is being applied; add a higher bracket or obtain a carrier quote.
+                      </div>
+                    )}
                     <div className="space-y-1.5">
                       {state.shippingRateBrackets.map((bracket, idx) => (
                         <div key={idx} className="flex items-center gap-2">

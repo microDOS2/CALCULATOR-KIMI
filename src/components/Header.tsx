@@ -5,12 +5,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Calculator, Download, FileSpreadsheet, FileText, Redo, RotateCcw, Save, Share2, Scale, TrendingUp, Undo } from "lucide-react";
 import type { CalculationResult } from "@/types/calculator";
-import { exportResultCSV, exportPDF, exportExcel } from "@/lib/export";
+import { useState } from "react";
 import { Guide } from "@/components/Guide";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { FeatureList } from "@/components/FeatureList";
 import { TutorialButton } from "@/components/TutorialWalkthrough";
-import { useState } from "react";
 
 interface HeaderProps {
   onSaveScenario: (label: string, note?: string) => void;
@@ -31,6 +30,13 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
+  };
+
+  const handleExport = async (format: "csv" | "pdf" | "excel") => {
+    const exporters = await import("@/lib/export");
+    if (format === "csv") exporters.exportResultCSV(result, label);
+    if (format === "pdf") exporters.exportPDF(result, label);
+    if (format === "excel") exporters.exportExcel(result, label);
   };
 
   return (
@@ -65,7 +71,7 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
           </Button>
           <div className="w-px h-6 bg-border shrink-0" />
           {/* Label + Note inputs */}
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="hidden md:flex items-center gap-1.5 min-w-0">
             <Input
               placeholder="Label..."
               className="w-28 lg:w-36 h-8 text-sm"
@@ -86,15 +92,15 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" className="shrink-0 h-8 px-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-sm"><Download className="h-4 w-4 text-blue-600" /></Button>
+              <Button size="sm" aria-label="Export model" title="Export model" className="shrink-0 h-8 px-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-sm"><Download className="h-4 w-4 text-blue-600" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => exportResultCSV(result, label)}><FileText className="h-4 w-4 mr-2 text-blue-500" /> CSV</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => exportPDF(result, label)}><FileText className="h-4 w-4 mr-2 text-red-500" /> PDF</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => exportExcel(result, label)}><FileSpreadsheet className="h-4 w-4 mr-2 text-green-500" /> Excel</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport("csv")}><FileText className="h-4 w-4 mr-2 text-blue-500" /> CSV</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport("pdf")}><FileText className="h-4 w-4 mr-2 text-red-500" /> PDF</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport("excel")}><FileSpreadsheet className="h-4 w-4 mr-2 text-green-500" /> Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" onClick={handleShare} className="shrink-0 h-8 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm" title="Copy shareable link">
+          <Button size="sm" onClick={handleShare} className="shrink-0 h-8 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm" title="Copy a link containing your model data">
             <Share2 className="h-4 w-4 text-indigo-600" />
           </Button>
           <Button size="sm" onClick={onReset} className="shrink-0 h-8 w-8 p-0 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 shadow-sm" title="Reset all">

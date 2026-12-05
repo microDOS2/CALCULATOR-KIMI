@@ -5,7 +5,6 @@ import type {
   POGrandTotals,
   POLineItem,
   PackagingLayer,
-  SKU,
   Ingredient,
   ShippingRateBracket,
   Campaign,
@@ -46,8 +45,9 @@ export function getShippingFromRateTable(weightGrams: number, brackets: Shipping
 
 export function calculateCampaignImpact(
   campaigns: Campaign[],
-  baseResult: Pick<CalculationResult, 'retail' | 'wholesale' | 'distributor' | 'totalMonthlyVolume'>,
-  state: Pick<CalculatorState, 'includeR' | 'includeW' | 'includeD'>
+  baseResult: Pick<CalculationResult, 'retail' | 'wholesale' | 'distributor'>,
+  state: Pick<CalculatorState, 'includeR' | 'includeW' | 'includeD'>,
+  monthlyPacks: { R: number; W: number; D: number }
 ): CalculationResult['campaignImpact'] {
   if (!campaigns || campaigns.length === 0) {
     return { totalRevenueAtRisk: 0, totalMarginCompression: 0, netAnnualEffect: 0, affectedChannels: [] };
@@ -63,12 +63,10 @@ export function calculateCampaignImpact(
     const weeks = Math.min(campaign.durationWeeks, weeksPerYear);
     const volumeMultiplier = 1 + (campaign.expectedVolumeUplift / 100);
 
-    // Normal weekly volume
-    const normalWeeklyVolume = baseResult.totalMonthlyVolume / 4.33;
-    const campaignWeeklyVolume = normalWeeklyVolume * volumeMultiplier;
-
     if (campaign.affectedChannels.retail && state.includeR) {
       affectedChannels.add("Retail");
+      const normalWeeklyVolume = monthlyPacks.R / 4.33;
+      const campaignWeeklyVolume = normalWeeklyVolume * volumeMultiplier;
       const normalRev = normalWeeklyVolume * baseResult.retail.price * weeks;
       const discountedPrice = baseResult.retail.price * (1 - campaign.discountPercent / 100);
       const campaignRev = campaignWeeklyVolume * discountedPrice * weeks;
@@ -78,6 +76,8 @@ export function calculateCampaignImpact(
     }
     if (campaign.affectedChannels.wholesale && state.includeW) {
       affectedChannels.add("Wholesale");
+      const normalWeeklyVolume = monthlyPacks.W / 4.33;
+      const campaignWeeklyVolume = normalWeeklyVolume * volumeMultiplier;
       const normalRev = normalWeeklyVolume * baseResult.wholesale.price * weeks;
       const discountedPrice = baseResult.wholesale.price * (1 - campaign.discountPercent / 100);
       const campaignRev = campaignWeeklyVolume * discountedPrice * weeks;
@@ -87,6 +87,8 @@ export function calculateCampaignImpact(
     }
     if (campaign.affectedChannels.distributor && state.includeD) {
       affectedChannels.add("Distributor");
+      const normalWeeklyVolume = monthlyPacks.D / 4.33;
+      const campaignWeeklyVolume = normalWeeklyVolume * volumeMultiplier;
       const normalRev = normalWeeklyVolume * baseResult.distributor.price * weeks;
       const discountedPrice = baseResult.distributor.price * (1 - campaign.discountPercent / 100);
       const campaignRev = campaignWeeklyVolume * discountedPrice * weeks;
@@ -136,7 +138,7 @@ export const money = (n: number): string => {
 export const money3 = (n: number): string => {
   const x = Number(n || 0);
   if (!isFinite(x)) return "$0";
-  const s = x.toFixed(3);
+  const s = Math.abs(x).toFixed(3);
   const trimmed = s.replace(/\.?0+$/, "");
   const out = trimmed.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return (x < 0 ? "-" : "") + "$" + out;
@@ -144,12 +146,10 @@ export const money3 = (n: number): string => {
 
 export const getSkuMonthlyVolume = (
   skuId: string,
-  monthlyVolumes: { skuId: string; qty: number }[],
-  skus: SKU[]
+  monthlyVolumes: { skuId: string; qty: number }[]
 ): number => {
   const mv = monthlyVolumes.find((v) => v.skuId === skuId);
-  if (mv) return Math.max(0, mv.qty);
-  return skus.length > 0 ? 1 : 0;
+  return mv ? Math.max(0, mv.qty) : 0;
 };
 
 export function calculatePackagingCostPerPack(
@@ -349,14 +349,79 @@ export function calculate(state: CalculatorState): CalculationResult {
 
   // Monthly volume
   const totalMonthlyVolume = skus.reduce(
-    (sum, sku) => sum + getSkuMonthlyVolume(sku.id, monthlyVolumes, skus),
+    (sum, sku) => sum + getSkuMonthlyVolume(sku.id, monthlyVolumes),
     0
   );
+
+  // Monthly packs per channel (from monthlyVolumes, not order quantities)
+  let monthlyPacksR = 0;
+  let monthlyPacksW = 0;
+  let monthlyPacksD = 0;
+  skus.forEach((sku) => {
+    const vol = getSkuMonthlyVolume(sku.id, monthlyVolumes);
+    monthlyPacksR += vol * (sku.mixR / 100);
+    monthlyPacksW += vol * (sku.mixW / 100);
+    monthlyPacksD += vol * (sku.mixD / 100);
+  });
+
+  // Monthly-based effective ingredient costs (for cash flow and commissions)
+  const monthlyIngredientTotalMg: Record<string, number> = {};
+  skus.forEach((sku) => {
+    const vol = getSkuMonthlyVolume(sku.id, monthlyVolumes);
+    ingredients.forEach((ing) => {
+      const mg = ing.mgPerUnit * sku.unitsPerPack * vol;
+      monthlyIngredientTotalMg[ing.id] = (monthlyIngredientTotalMg[ing.id] || 0) + mg;
+    });
+  });
+  const monthlyEffectiveCosts: Record<string, number> = {};
+  ingredients.forEach((ing) => {
+    monthlyEffectiveCosts[ing.id] = getEffectiveCostPerMg(ing, monthlyIngredientTotalMg[ing.id] || 0);
+  });
+
+  // Monthly-based channel revenue and gross profit (coherent with monthly volumes)
+  let monthlyRevR = 0;
+  let monthlyRevW = 0;
+  let monthlyRevD = 0;
+  let monthlyGpR = 0;
+  let monthlyGpW = 0;
+  let monthlyGpD = 0;
+  let monthlyCogsTotal = 0;
+  skus.forEach((sku) => {
+    const vol = getSkuMonthlyVolume(sku.id, monthlyVolumes);
+    const ingPerPack = ingredients.reduce(
+      (a, ing) => a + ing.mgPerUnit * sku.unitsPerPack * monthlyEffectiveCosts[ing.id],
+      0
+    );
+    const pkgPerPack = calculatePackagingCostPerPack(sku.packaging, sku.unitsPerPack);
+    const cogs = ingPerPack + pkgPerPack;
+    const packsR = vol * (sku.mixR / 100);
+    const packsW = vol * (sku.mixW / 100);
+    const packsD = vol * (sku.mixD / 100);
+    const priceR = sku.retailPrice;
+    const priceW = priceR * (1 - wDisc / 100);
+    const priceD = priceW * (1 - dDisc / 100);
+    monthlyRevR += priceR * packsR;
+    monthlyRevW += priceW * packsW;
+    monthlyRevD += priceD * packsD;
+    monthlyGpR += (priceR - cogs) * packsR;
+    monthlyGpW += (priceW - cogs) * packsW;
+    monthlyGpD += (priceD - cogs) * packsD;
+    monthlyCogsTotal += cogs * vol;
+  });
+
+  const monthlyPriceR = monthlyPacksR > 0 ? monthlyRevR / monthlyPacksR : 0;
+  const monthlyPriceW = monthlyPacksW > 0 ? monthlyRevW / monthlyPacksW : 0;
+  const monthlyPriceD = monthlyPacksD > 0 ? monthlyRevD / monthlyPacksD : 0;
+  const monthlyGpPerPackR = monthlyPacksR > 0 ? monthlyGpR / monthlyPacksR : 0;
+  const monthlyGpPerPackW = monthlyPacksW > 0 ? monthlyGpW / monthlyPacksW : 0;
+  const monthlyGpPerPackD = monthlyPacksD > 0 ? monthlyGpD / monthlyPacksD : 0;
+  const monthlyCogsPerPack = totalMonthlyVolume > 0 ? monthlyCogsTotal / totalMonthlyVolume : cogsPerPack;
+
   // Overhead per pack — only allocated across channels where overhead is enabled
   const ohChannelsActive = (ohR ? 1 : 0) + (ohW ? 1 : 0) + (ohD ? 1 : 0);
   const includedMonthlyVolume = Math.max(
     1,
-    (ohR ? totalPacksR : 0) + (ohW ? totalPacksW : 0) + (ohD ? totalPacksD : 0)
+    (ohR ? monthlyPacksR : 0) + (ohW ? monthlyPacksW : 0) + (ohD ? monthlyPacksD : 0)
   );
   // Overhead per pack — when no channels carry overhead, per-pack overhead is $0
   const ohPerPack = ohChannelsActive > 0 ? ohTotal / includedMonthlyVolume : 0;
@@ -401,7 +466,7 @@ export function calculate(state: CalculatorState): CalculationResult {
 
   if (afEnabled && afTier) {
     // Affiliate sells at retail price
-    const afPacks = afState.monthlyNewReferrals * afState.avgOrderPacks;
+    const afPacks = Math.max(0, afState.monthlyNewReferrals * afState.avgOrderPacks);
     afGrossRevenue = avgPriceR * afPacks;
 
     // Initial commission
@@ -419,7 +484,7 @@ export function calculate(state: CalculatorState): CalculationResult {
     } else if (afTier.initialType === 'flat_per_pack') {
       afCommissionPerPack = afTier.initialRate;
     } else if (afTier.initialType === 'flat_per_order') {
-      afCommissionPerPack = afTier.initialRate / afState.avgOrderPacks;
+      afCommissionPerPack = afState.avgOrderPacks > 0 ? afTier.initialRate / afState.avgOrderPacks : 0;
     }
 
     afInitialCommission = afCommissionPerPack * afPacks;
@@ -433,9 +498,12 @@ export function calculate(state: CalculatorState): CalculationResult {
   const totalGp = (state.includeR ? totalGpR : 0) + (state.includeW ? totalGpW : 0) + (state.includeD ? totalGpD : 0);
   const includedPacks = (state.includeR ? totalPacksR : 0) + (state.includeW ? totalPacksW : 0) + (state.includeD ? totalPacksD : 0);
 
+  const totalShipping = (state.includeR ? totalPacksR * shipPerPackR : 0) + (state.includeW ? totalPacksW * shipPerPackW : 0) + (state.includeD ? totalPacksD * shipPerPackD : 0);
+  const shipPerPackBlended = includedPacks > 0 ? totalShipping / includedPacks : 0;
+
   const brev = includedPacks > 0 ? totalRevenue / includedPacks : 0;
   const bgpp = includedPacks > 0 ? totalGp / includedPacks : 0;
-  const bopp = brev > 0 ? bgpp - ohPerPack : 0;
+  const bopp = brev > 0 ? bgpp - ohPerPack - shipPerPackBlended : 0;
   const bgmp = brev > 0 ? bgpp / brev : 0;
   const bomp = brev > 0 ? bopp / brev : 0;
 
@@ -462,7 +530,7 @@ export function calculate(state: CalculatorState): CalculationResult {
   const contribR = gpR - shipPerPackR;
   const contribW = gpW - shipPerPackW;
   const contribD = gpD - shipPerPackD;
-  const contribB = brev > 0 ? bopp + ohPerPack : 0;
+  const contribB = brev > 0 ? bgpp - shipPerPackBlended : 0;
 
   const beUnitsR = contribR > 0 ? fixedCosts / contribR : Infinity;
   const beUnitsW = contribW > 0 ? fixedCosts / contribW : Infinity;
@@ -576,19 +644,23 @@ export function calculate(state: CalculatorState): CalculationResult {
       ? poGrandTotals.totalProfit / poGrandTotals.totalUnits
       : 0;
 
-  // Commissions
+  // Commissions — use monthly-based channel results for coherence
   const commResults = calculateCommissions(
     state,
     {
-      priceR: avgPriceR,
-      priceW: avgPriceW,
-      priceD: avgPriceD,
-      gpR,
-      gpW,
-      gpD,
+      priceR: monthlyPriceR,
+      priceW: monthlyPriceW,
+      priceD: monthlyPriceD,
+      gpR: monthlyGpPerPackR,
+      gpW: monthlyGpPerPackW,
+      gpD: monthlyGpPerPackD,
+      packsR: monthlyPacksR,
+      packsW: monthlyPacksW,
+      packsD: monthlyPacksD,
     },
-    ohTotal,
-    ohPerPack,
+    ohPerPackR,
+    ohPerPackW,
+    ohPerPackD,
     shipPerPackR,
     shipPerPackW,
     shipPerPackD
@@ -624,13 +696,34 @@ export function calculate(state: CalculatorState): CalculationResult {
   ];
 
   // Subscription projections
-  const subscriptionSummary = calculateSubscriptions(state, cogsPerPack);
+  const subscriptionSummary = calculateSubscriptions(state);
 
   // Overrides (must be computed before cash flow)
-  const overrides = calculateOverrides(state, totalRevenueR, totalRevenueW, totalRevenueD, afGrossRevenue);
+  const afPacks = state.affiliate.enabled ? state.affiliate.monthlyNewReferrals * state.affiliate.avgOrderPacks : 0;
+  const overrides = calculateOverrides(
+    state,
+    totalRevenueR,
+    totalRevenueW,
+    totalRevenueD,
+    afGrossRevenue,
+    cogsPerPack,
+    totalPacksR,
+    totalPacksW,
+    totalPacksD,
+    afPacks
+  );
 
-  // Cash flow (depends on overrides)
-  const cashFlow = calculateCashFlow(state, brev, totalMonthlyVolume, cogsPerPack, ohTotal, overrides.totalOverrideCost, commResults.totalBaseSalary);
+  // Cash flow (depends on overrides and subscription summary)
+  const cashFlow = calculateCashFlow(
+    state,
+    { R: monthlyRevR, W: monthlyRevW, D: monthlyRevD },
+    totalMonthlyVolume,
+    monthlyCogsPerPack,
+    ohTotal,
+    overrides.totalOverrideCost,
+    commResults.totalComm,
+    subscriptionSummary
+  );
 
   return {
     unitSystem: state.unitSystem,
@@ -763,18 +856,35 @@ export function calculate(state: CalculatorState): CalculationResult {
       retail: { price: avgPriceR, gp: gpR, gm: gmR, op: opR, om: omR, costPerUnit, profitPerUnit: profitPerUnitR },
       wholesale: { price: avgPriceW, gp: gpW, gm: gmW, op: opW, om: omW, costPerUnit, profitPerUnit: profitPerUnitW },
       distributor: { price: avgPriceD, gp: gpD, gm: gmD, op: opD, om: omD, costPerUnit, profitPerUnit: profitPerUnitD },
-      totalMonthlyVolume,
-    }, state),
+    }, state, { R: monthlyPacksR, W: monthlyPacksW, D: monthlyPacksD }),
     cashFlow,
   };
 }
 
 function calculateSubscriptions(
-  state: CalculatorState,
-  _blendedCOGSPerPack: number
+  state: CalculatorState
 ): CalculationResult["subscriptionSummary"] {
-  const { skus, subscriptionPlans } = state;
+  const { skus, subscriptionPlans, ingredients } = state;
   const activePlans = subscriptionPlans.filter((p) => p.included);
+
+  // Pre-calculate total annual ingredient mg across all subscription plans for MOQ pricing
+  const subIngredientTotalMg: Record<string, number> = {};
+  activePlans.forEach((plan) => {
+    plan.items.forEach((item) => {
+      const sku = skus.find((s) => s.id === item.skuId);
+      if (!sku) return;
+      const annualPacks = plan.startingSubscribers * item.packsPerMonth * 12;
+      ingredients.forEach((ing) => {
+        const mg = ing.mgPerUnit * sku.unitsPerPack * annualPacks;
+        subIngredientTotalMg[ing.id] = (subIngredientTotalMg[ing.id] || 0) + mg;
+      });
+    });
+  });
+
+  const subEffectiveCosts: Record<string, number> = {};
+  ingredients.forEach((ing) => {
+    subEffectiveCosts[ing.id] = getEffectiveCostPerMg(ing, subIngredientTotalMg[ing.id] || 0);
+  });
 
   let totalMRR = 0;
   let totalARR = 0;
@@ -791,14 +901,14 @@ function calculateSubscriptions(
     let cumulativeRevenue = 0;
     let cumulativeProfit = 0;
 
-    // Calculate COGS per subscriber per month based on plan items
+    // Calculate COGS per subscriber per month based on plan items using effective MOQ costs
     let cogsPerSubscriberMonth = 0;
     plan.items.forEach((item) => {
       const sku = skus.find((s) => s.id === item.skuId);
       if (!sku) return;
       const skuCogs = calculatePackagingCostPerPack(sku.packaging, sku.unitsPerPack);
-      const ingCost = state.ingredients.reduce(
-        (a, ing) => a + ing.mgPerUnit * sku.unitsPerPack * ing.costPerMg, 0
+      const ingCost = ingredients.reduce(
+        (a, ing) => a + ing.mgPerUnit * sku.unitsPerPack * subEffectiveCosts[ing.id], 0
       );
       cogsPerSubscriberMonth += (skuCogs + ingCost) * item.packsPerMonth;
     });
@@ -873,12 +983,13 @@ function calculateSubscriptions(
 
 function calculateCashFlow(
   state: CalculatorState,
-  blendedRevenuePerPack: number,
+  monthlyRev: { R: number; W: number; D: number },
   totalMonthlyVolume: number,
-  cogsPerPack: number,
+  monthlyCogsPerPack: number,
   ohTotal: number,
   overrideCost: number,
-  commissionTotalBaseSalary: number,
+  commissionTotalComm: number,
+  subscriptionSummary: CalculationResult["subscriptionSummary"],
 ): CalculationResult["cashFlow"] {
   const {
     customerPaymentTerms,
@@ -886,7 +997,10 @@ function calculateCashFlow(
     startingCashBalance,
     capitalExpenditures,
     debtServiceMonthly,
-    subscriptionPlans,
+    includeR,
+    includeW,
+    includeD,
+    ingredients,
   } = state;
 
   const months: CalculationResult["cashFlow"]["months"] = [];
@@ -898,68 +1012,66 @@ function calculateCashFlow(
   let cashBreakevenMonth: number | null = null;
   let hasBeenPositive = false;
 
-  // Pre-calculate revenue by channel per month (from monthlyVolumes)
-  // For simplicity: monthly volume is split by channel mix of first SKU
-  // Revenue timing: retail immediate-ish, wholesale delayed, distributor more delayed
-  const monthlyRev = blendedRevenuePerPack * totalMonthlyVolume;
+  // Payment delay in months per channel (ceil(days/30))
+  const retailDelay = Math.ceil(customerPaymentTerms.retailDays / 30);
+  const wholesaleDelay = Math.ceil(customerPaymentTerms.wholesaleDays / 30);
+  const distributorDelay = Math.ceil(customerPaymentTerms.distributorDays / 30);
+
+  // COGS timing: max supplier payment days + inventory lead time
+  const maxSupplierPaymentDays = ingredients.length > 0
+    ? Math.max(...ingredients.map((ing) => ing.supplierPaymentDays))
+    : 30;
+  const cogsDelayMonths = Math.ceil((inventoryLeadTimeDays + maxSupplierPaymentDays) / 30);
 
   for (let m = 1; m <= 12; m++) {
     const monthLabel = new Date(2026, m - 1, 1).toLocaleString("en", { month: "short" });
     const startingBalance = balance;
 
     // --- CASH IN ---
-    // Revenue collected this month = revenue from sales made in previous months based on payment terms
-    // Retail: collect after retailDays
-    // Simplified: revenue delayed by customer payment terms
+    // Channel-specific revenue collection: sales from each channel are collected after that channel's payment terms.
+    const revenueCollected =
+      (includeR ? (m > retailDelay ? monthlyRev.R : (customerPaymentTerms.retailDays <= 0 ? monthlyRev.R : 0)) : 0) +
+      (includeW ? (m > wholesaleDelay ? monthlyRev.W : (customerPaymentTerms.wholesaleDays <= 0 ? monthlyRev.W : 0)) : 0) +
+      (includeD ? (m > distributorDelay ? monthlyRev.D : (customerPaymentTerms.distributorDays <= 0 ? monthlyRev.D : 0)) : 0);
 
-    // For a proper model we'd need per-month sales history. Let's use a simplified approach:
-    // Assume the same monthly volume every month, so revenue is just monthlyRev * (1 if past first month else 0)
-    // But with payment delays, month 1 revenue may not all be collected in month 1
-
-    // SIMPLIFIED MODEL:
-    // Revenue timing: delayed by customer payment terms
-    const revenueDelayMonths = Math.ceil(customerPaymentTerms.retailDays / 30);
-    const revenueCollected = m > revenueDelayMonths ? monthlyRev : monthlyRev * 0.2;
-
-    // Subscription revenue (collected immediately or monthly)
-    const activePlans = subscriptionPlans.filter((p) => p.included);
+    // Subscription revenue — reuse authoritative subscription projection per plan
     let subscriptionRevenue = 0;
-    let currentSubs = activePlans.reduce((s, p) => s + p.startingSubscribers, 0);
-    for (let i = 1; i <= m; i++) {
-      const newSubs = Math.round(currentSubs * (activePlans[0]?.monthlyGrowthRate ?? 0) / 100);
-      const churned = Math.round(currentSubs * (activePlans[0]?.monthlyChurnRate ?? 0) / 100);
-      currentSubs = Math.max(0, currentSubs + newSubs - churned);
-      if (i === m) {
-        subscriptionRevenue = currentSubs * (activePlans[0]?.monthlyPrice ?? 0);
+    for (const plan of subscriptionSummary.plans) {
+      const monthData = plan.months[m - 1];
+      if (monthData) {
+        subscriptionRevenue += monthData.monthlyRevenue;
       }
     }
 
     const cashIn = revenueCollected + subscriptionRevenue;
 
     // --- CASH OUT ---
-    // COGS paid: order placed 1 month ahead, delivered after lead time, paid after supplier terms
-    // Simplified: COGS paid with delay
-    const cogsPaid = m > Math.ceil((inventoryLeadTimeDays + 30) / 30) ? cogsPerPack * totalMonthlyVolume : 0;
+    // COGS paid after inventory lead time + supplier payment terms (uses monthly-based MOQ pricing)
+    const cogsPaid = m > cogsDelayMonths ? monthlyCogsPerPack * totalMonthlyVolume : 0;
 
     const overheadPaid = ohTotal;
-    const commissionsPaid = commissionTotalBaseSalary; // commission base salaries (fixed cost)
-    const overridesPaid = overrideCost; // monthly override payouts
+    const commissionsPaid = commissionTotalComm;
+    const overridesPaid = overrideCost;
     const debtPaid = debtServiceMonthly;
     const capexPaid = capitalExpenditures
       .filter((c) => c.month === m)
       .reduce((s, c) => s + c.amount, 0);
 
-    // Marketing costs (only if enabled)
-    const marketingSalaryTotal = state.marketingEnabled ? state.marketingEmployees.reduce((s, e) => s + e.salary, 0) : 0;
+    // Marketing costs (only if enabled) — hourly employees use hourlyRate*hoursPerWeek*52/12
+    const marketingSalaryTotal = state.marketingEnabled
+      ? state.marketingEmployees.reduce((s, e) => s + (e.isHourly ? e.hourlyRate * e.hoursPerWeek * 52 / 12 : e.salary), 0)
+      : 0;
     const marketingExpenseTotal = state.marketingEnabled ? state.marketingExpenses.reduce((s, e) => s + e.amount, 0) : 0;
 
-    // Shipping employee costs (only if enabled)
-    const shippingSalaryTotal = state.shippingEmployeesEnabled ? state.shippingEmployees.reduce((s, e) => s + e.salary, 0) : 0;
+    // Shipping employee costs (only if enabled) — hourly employees use hourlyRate*hoursPerWeek*52/12
+    const shippingSalaryTotal = state.shippingEmployeesEnabled
+      ? state.shippingEmployees.reduce((s, e) => s + (e.isHourly ? e.hourlyRate * e.hoursPerWeek * 52 / 12 : e.salary), 0)
+      : 0;
     const shippingBonusTotal = state.shippingEmployeesEnabled
       ? state.shippingEmployees.reduce((s, e) => s + (e.perItemBonusEnabled ? e.perItemBonus * totalMonthlyVolume : 0), 0)
       : 0;
     const shippingMaterialsTotal = state.shippingEmployeesEnabled
-      ? state.shippingMaterials.reduce((s, m) => s + m.costPerPack * totalMonthlyVolume, 0)
+      ? state.shippingMaterials.reduce((s, m2) => s + m2.costPerPack * totalMonthlyVolume, 0)
       : 0;
 
     const cashOut = cogsPaid + overheadPaid + commissionsPaid + overridesPaid + debtPaid + capexPaid + marketingSalaryTotal + marketingExpenseTotal + shippingSalaryTotal + shippingBonusTotal + shippingMaterialsTotal;
@@ -1047,6 +1159,11 @@ function calculateOverrides(
   totalRevenueW: number,
   totalRevenueD: number,
   afGrossRevenue: number,
+  cogsPerPack: number,
+  totalPacksR: number,
+  totalPacksW: number,
+  totalPacksD: number,
+  afPacks: number,
 ): CalculationResult['overrides'] {
   const entries: CalculationResult['overrides']['entries'] = [];
   let totalOverrideCost = 0;
@@ -1055,12 +1172,13 @@ function calculateOverrides(
     if (!override.enabled) continue;
 
     let revenue = 0;
-    if (override.channels.retail) revenue += totalRevenueR;
-    if (override.channels.wholesale) revenue += totalRevenueW;
-    if (override.channels.distributor) revenue += totalRevenueD;
-    if (override.channels.affiliate) revenue += afGrossRevenue;
+    let cogs = 0;
+    if (override.channels.retail) { revenue += totalRevenueR; cogs += cogsPerPack * totalPacksR; }
+    if (override.channels.wholesale) { revenue += totalRevenueW; cogs += cogsPerPack * totalPacksW; }
+    if (override.channels.distributor) { revenue += totalRevenueD; cogs += cogsPerPack * totalPacksD; }
+    if (override.channels.affiliate) { revenue += afGrossRevenue; cogs += cogsPerPack * afPacks; }
 
-    const basisRevenue = override.basis === 'net' ? revenue : revenue; // gross and net same for now
+    const basisRevenue = override.basis === 'net' ? Math.max(0, revenue - cogs) : revenue;
     const amount = basisRevenue * (override.percentage / 100);
 
     totalOverrideCost += amount;
@@ -1084,38 +1202,35 @@ function calculateOverrides(
 
 function calculateCommissions(
   state: CalculatorState,
-  C: {
+  monthly: {
     priceR: number;
     priceW: number;
     priceD: number;
     gpR: number;
     gpW: number;
     gpD: number;
+    packsR: number;
+    packsW: number;
+    packsD: number;
   },
-  _ohTotal: number,
-  ohPerPack: number,
+  ohPerPackR: number,
+  ohPerPackW: number,
+  ohPerPackD: number,
   shipPerPackR: number,
   shipPerPackW: number,
   shipPerPackD: number
 ): CommissionResults {
-  const { commissions, skus, monthlyVolumes } = state;
+  const { commissions, includeR, includeW, includeD } = state;
   const { president, vps, rsms, sps } = commissions;
 
-  let totalPacksR = 0;
-  let totalPacksW = 0;
-  let totalPacksD = 0;
-
-  skus.forEach((sku) => {
-    const vol = getSkuMonthlyVolume(sku.id, monthlyVolumes, skus);
-    totalPacksR += vol * (sku.mixR / 100);
-    totalPacksW += vol * (sku.mixW / 100);
-    totalPacksD += vol * (sku.mixD / 100);
-  });
+  const totalPacksR = includeR ? monthly.packsR : 0;
+  const totalPacksW = includeW ? monthly.packsW : 0;
+  const totalPacksD = includeD ? monthly.packsD : 0;
 
   const perf = {
-    R: { vol: state.includeR ? totalPacksR : 0, rev: state.includeR ? totalPacksR * C.priceR : 0, gp: state.includeR ? totalPacksR * C.gpR : 0 },
-    W: { vol: state.includeW ? totalPacksW : 0, rev: state.includeW ? totalPacksW * C.priceW : 0, gp: state.includeW ? totalPacksW * C.gpW : 0 },
-    D: { vol: state.includeD ? totalPacksD : 0, rev: state.includeD ? totalPacksD * C.priceD : 0, gp: state.includeD ? totalPacksD * C.gpD : 0 },
+    R: { vol: totalPacksR, rev: totalPacksR * monthly.priceR, gp: totalPacksR * monthly.gpR },
+    W: { vol: totalPacksW, rev: totalPacksW * monthly.priceW, gp: totalPacksW * monthly.gpW },
+    D: { vol: totalPacksD, rev: totalPacksD * monthly.priceD, gp: totalPacksD * monthly.gpD },
   };
 
   const activeSPsPerChannel = {
@@ -1137,12 +1252,19 @@ function calculateCommissions(
     let units = 0;
     let grossRev = 0;
     let grossProfit = 0;
+    // Per-channel tracking for hierarchy aggregation
+    let unitsR = 0, unitsW = 0, unitsD = 0;
+    let grossRevR = 0, grossRevW = 0, grossRevD = 0;
+    let grossProfitR = 0, grossProfitW = 0, grossProfitD = 0;
 
     (["R", "W", "D"] as ("R" | "W" | "D")[]).forEach((ch) => {
       const share = spShare(ch, sp);
       units += share.vol;
       grossRev += share.rev;
       grossProfit += share.gp;
+      if (ch === "R") { unitsR = share.vol; grossRevR = share.rev; grossProfitR = share.gp; }
+      if (ch === "W") { unitsW = share.vol; grossRevW = share.rev; grossProfitW = share.gp; }
+      if (ch === "D") { unitsD = share.vol; grossRevD = share.rev; grossProfitD = share.gp; }
     });
 
     let base = 0;
@@ -1166,8 +1288,17 @@ function calculateCommissions(
       bonusPay: bonus,
       totalPay: base + bonus + sp.baseSalary,
       _units: units,
+      _unitsR: unitsR,
+      _unitsW: unitsW,
+      _unitsD: unitsD,
       _grossRev: grossRev,
+      _grossRevR: grossRevR,
+      _grossRevW: grossRevW,
+      _grossRevD: grossRevD,
       _grossProfit: grossProfit,
+      _grossProfitR: grossProfitR,
+      _grossProfitW: grossProfitW,
+      _grossProfitD: grossProfitD,
     };
   });
 
@@ -1177,9 +1308,10 @@ function calculateCommissions(
     let grossRev = 0;
 
     assignedSPs.forEach((sp) => {
-      if (rsm.chR) { units += sp._units; grossRev += sp._grossRev; }
-      if (rsm.chW) { units += sp._units; grossRev += sp._grossRev; }
-      if (rsm.chD) { units += sp._units; grossRev += sp._grossRev; }
+      // Honor RSM channel flags: only count channels the RSM is responsible for
+      if (rsm.chR && sp.chR) { units += sp._unitsR; grossRev += sp._grossRevR; }
+      if (rsm.chW && sp.chW) { units += sp._unitsW; grossRev += sp._grossRevW; }
+      if (rsm.chD && sp.chD) { units += sp._unitsD; grossRev += sp._grossRevD; }
     });
 
     let override = 0;
@@ -1192,11 +1324,20 @@ function calculateCommissions(
   const vpsWithPay = vps.map((vp) => {
     let units = 0;
     let grossRev = 0;
+    const counted = new Set<string>();
 
     spsWithPay.forEach((sp) => {
-      if (vp.chR && sp.assignedVp_R === vp.id) { units += sp._units; grossRev += sp._grossRev; }
-      if (vp.chW && sp.assignedVp_W === vp.id) { units += sp._units; grossRev += sp._grossRev; }
-      if (vp.chD && sp.assignedVp_D === vp.id) { units += sp._units; grossRev += sp._grossRev; }
+      if (
+        (vp.chR && sp.assignedVp_R === vp.id) ||
+        (vp.chW && sp.assignedVp_W === vp.id) ||
+        (vp.chD && sp.assignedVp_D === vp.id)
+      ) {
+        if (!counted.has(sp.id)) {
+          counted.add(sp.id);
+          units += sp._units;
+          grossRev += sp._grossRev;
+        }
+      }
     });
 
     let override = 0;
@@ -1210,6 +1351,7 @@ function calculateCommissions(
 
   let presUnits = 0;
   let presGrossRev = 0;
+  const presCounted = new Set<string>();
 
   spsWithPay.forEach((sp) => {
     const belongsToIncludedVp =
@@ -1217,10 +1359,10 @@ function calculateCommissions(
       includedVPs.includes(sp.assignedVp_W) ||
       includedVPs.includes(sp.assignedVp_D);
 
-    if (belongsToIncludedVp) {
-      if (president.chR) { presUnits += sp._units; presGrossRev += sp._grossRev; }
-      if (president.chW) { presUnits += sp._units; presGrossRev += sp._grossRev; }
-      if (president.chD) { presUnits += sp._units; presGrossRev += sp._grossRev; }
+    if (belongsToIncludedVp && !presCounted.has(sp.id)) {
+      presCounted.add(sp.id);
+      presUnits += sp._units;
+      presGrossRev += sp._grossRev;
     }
   });
 
@@ -1231,10 +1373,11 @@ function calculateCommissions(
   const presidentWithPay = { ...president, overridePay: presOverride, totalPay: presOverride + president.baseSalary };
 
   const totalRevenue = perf.R.rev + perf.W.rev + perf.D.rev;
+  // totalOpProfit uses monthly-based GP and respects disabled channels
   const totalOpProfit =
-    (C.gpR - ohPerPack - shipPerPackR) * totalPacksR +
-    (C.gpW - ohPerPack - shipPerPackW) * totalPacksW +
-    (C.gpD - ohPerPack - shipPerPackD) * totalPacksD;
+    (monthly.gpR - ohPerPackR - shipPerPackR) * totalPacksR +
+    (monthly.gpW - ohPerPackW - shipPerPackW) * totalPacksW +
+    (monthly.gpD - ohPerPackD - shipPerPackD) * totalPacksD;
 
   const totalComm =
     spsWithPay.reduce((sum, sp) => sum + sp.totalPay, 0) +
