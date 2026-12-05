@@ -1,390 +1,181 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import {
-  Package, ShoppingCart, Truck, Building2, Users, BarChart3,
-  TrendingUp, ArrowRight, ArrowLeft, Lightbulb, GraduationCap, CheckCircle, Sparkles,
-  FileInput, FileSpreadsheet
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  ArrowLeft, ArrowRight, BarChart3, CheckCircle, GraduationCap, LineChart,
+  Package, Save, ShoppingCart, Target, Truck, Users,
 } from "lucide-react";
+import { HelpWorkflow, type HelpWorkflowItem } from "@/components/HelpVisual";
 
-const TUTORIAL_KEY = "channel_calc_tutorial_seen_v1";
-const FLOW_KEY = "channel_calc_onboarding_flow_v1";
-const FLOW_EVENT = "channel-calc-onboarding-flow";
-
-type FlowStage = "none" | "wizard" | "tutorial" | "done";
-
-const getFlowStage = (): FlowStage => {
-  try {
-    return (localStorage.getItem(FLOW_KEY) as FlowStage) || "none";
-  } catch {
-    return "none";
-  }
-};
-
-const setFlowStage = (stage: FlowStage) => {
-  try {
-    localStorage.setItem(FLOW_KEY, stage);
-  } catch {
-    // ignore
-  }
-};
+const START_TUTORIAL_EVENT = "channel-calc-start-tutorial";
 
 interface TutorialStep {
-  icon: React.ElementType;
+  icon: typeof GraduationCap;
   title: string;
-  body: React.ReactNode;
-  highlight?: string;
+  description: string;
+  points: string[];
+  note: string;
+  visuals: HelpWorkflowItem[];
 }
 
 const steps: TutorialStep[] = [
   {
-    icon: GraduationCap,
-    title: "Welcome! Here's How It Works",
-    body: (
-      <div className="space-y-3">
-        <p>
-          This calculator models your product's profitability across multiple sales channels.
-          <strong> Channels start off by design.</strong> You consciously choose which channels to include
-          and how your business operates. A sample product and example overhead are pre-filled so you can explore immediately.
-        </p>
-        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
-          <p className="text-sm text-amber-800 font-medium flex items-center gap-1.5">
-            <Lightbulb className="h-4 w-4" /> Core Principle
-          </p>
-          <p className="text-xs text-amber-700 mt-1">
-            No channel or subscription is active by default. Review every sample cost and assumption before using the results.
-            This prevents hidden defaults from skewing your analysis.
-          </p>
-        </div>
-      </div>
-    ),
-  },
-  {
     icon: Package,
-    title: "Step 1: Define Your Product",
-    body: (
-      <div className="space-y-3">
-        <p>
-          Start in the <strong>Product tab</strong> (blue). Add your SKUs with units-per-pack and retail price.
-          Add ingredients with mg-per-unit and cost-per-mg. Add packaging layers with cost and weight.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          The calculator auto-computes your <strong>COGS per pack</strong> — the foundation of everything else.
-          Everything downstream depends on getting this right first.
-        </p>
-      </div>
-    ),
-    highlight: "product",
+    title: "Define your product and packaging",
+    description: "Start with what you sell and what it costs to make one pack.",
+    points: [
+      "In Product, name your item and enter units per pack, retail price, ingredients, and ingredient costs.",
+      "In Packaging, add the jar, bottle, label, box, or other layers used for each pack.",
+      "The calculator combines these inputs into cost of goods sold (COGS) per pack.",
+    ],
+    note: "A sample product is included. Replace its values with your own assumptions before relying on the results.",
+    visuals: [
+      { label: "Product", description: "Items, ingredients, and prices", icon: Package, tab: "product" },
+      { label: "Packaging", description: "Packaging cost and weight", icon: Package, tab: "packaging" },
+    ],
   },
   {
     icon: ShoppingCart,
-    title: "Step 2: Choose Your Sales Channels",
-    body: (
-      <div className="space-y-3">
-        <p>
-          Go to the <strong>Costs tab (Tab 3, blue)</strong>. <strong>Check at least one channel</strong> to begin:
-        </p>
-        <ul className="space-y-2 text-sm">
-          <li className="flex items-start gap-2">
-            <CheckCircle className="h-4 w-4 text-indigo-500 shrink-0 mt-0.5" />
-            <span><strong>Retail</strong> — Direct to consumers at full price (B2C)</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle className="h-4 w-4 text-teal-500 shrink-0 mt-0.5" />
-            <span><strong>Wholesale</strong> — Sell to retailers at a discount (B2B)</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
-            <span><strong>Distributor</strong> — Sell through a middleman (B2B)</span>
-          </li>
-        </ul>
-        <p className="text-xs text-muted-foreground">
-          Price cascade: Retail → Wholesale (discount) → Distributor (deeper discount).
-          You can toggle any channel on/off at any time.
-        </p>
-      </div>
-    ),
-    highlight: "channels",
+    title: "Choose channels and set prices",
+    description: "Activate only the sales channels you intend to use.",
+    points: [
+      "Retail sells directly to consumers at your retail price.",
+      "Wholesale sells to retailers at a discount; Distributor uses a deeper discount for a middleman.",
+      "Use Costs to enable channels and set discount percentages. Review detailed channel settings in B2C Sales and B2B Sales.",
+    ],
+    note: "All channels start inactive, so your model will not include a channel until you choose it.",
+    visuals: [
+      { label: "Costs", description: "Enable channels and discounts", icon: ShoppingCart, tab: "costs" },
+      { label: "B2C Sales", description: "Retail and affiliate settings", icon: Users, tab: "b2c" },
+      { label: "B2B Sales", description: "Wholesale and distributor settings", icon: Users, tab: "b2b" },
+    ],
   },
   {
     icon: Truck,
-    title: "Step 3: Set Your Shipping Costs",
-    body: (
-      <div className="space-y-3">
-        <p>
-          In the <strong>Costs tab (Tab 3)</strong>, the "Per-Channel Shipping Costs" card lets you set carrier costs for each channel.
-        </p>
-        <div className="p-3 rounded-lg bg-primary/5 text-sm space-y-2">
-          <p className="font-medium">Cost per PACK — not per shipment</p>
-          <p className="text-xs text-muted-foreground">
-            A pallet costs $350 to ship and holds 144 packs = <strong>$2.43/pack</strong>.
-            The carrier invoices per pallet, but for margin analysis we divide by packs.
-          </p>
-        </div>
-        <p className="text-xs text-amber-700">
-          Only Retail has a default ($2.50). Wholesale and Distributor <strong>must be defined by you</strong> because freight
-          rates vary by pallet size, distance, and carrier.
-        </p>
-      </div>
-    ),
-    highlight: "shipping",
-  },
-  {
-    icon: Building2,
-    title: "Step 4: Add Overhead & Operating Costs",
-    body: (
-      <div className="space-y-3">
-        <p>
-          Go to the <strong>Costs tab</strong> (blue) to add monthly overhead items (rent, salaries, utilities).
-          Toggle which channels carry overhead — this affects operating profit per channel.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Optional tabs for advanced cost modeling: <strong>Marketing</strong> (salary or hourly employees + channel-tied expenditures — both support CSV import/export),
-          <strong>Shipping Employees</strong> (salary or hourly + per-pack production bonus + materials — CSV import/export), <strong>Third Party</strong> services, and <strong>Campaigns</strong>.
-        </p>
-        <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm">
-          <p className="text-blue-800 font-medium">Bulk Import Tip</p>
-          <p className="text-xs text-blue-700 mt-1">
-            Look for the blue "CSV Bulk Import" cards on the Marketing and Shipping tabs. You can paste CSV text or upload a .csv file. Click "Download Template" to see the exact column format for each tab.
-          </p>
-        </div>
-      </div>
-    ),
-    highlight: "overhead",
-  },
-  {
-    icon: FileInput,
-    title: "Step 5: Bulk Import & Export (Optional)",
-    body: (
-      <div className="space-y-3">
-        <p>
-          Save time by importing data in bulk instead of entering items one-by-one.
-          Look for the <strong>blue dashed-border CSV Import cards</strong> on these tabs:
-        </p>
-        <ul className="space-y-2 text-sm">
-          <li className="flex items-start gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
-            <span><strong>Product (Tab 1)</strong> — Import ingredients CSV: name, mgPerUnit, costPerMg, supplierPaymentDays</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-pink-500 shrink-0 mt-0.5" />
-            <span><strong>Marketing</strong> — Import employees (name, title, isHourly, salary, hourlyRate, hoursPerWeek) and expenses (category, name, amount, channelR, channelW, channelD)</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-cyan-500 shrink-0 mt-0.5" />
-            <span><strong>Shipping</strong> — Import employees (name, title, isHourly, salary, perItemBonus...) and materials (name, costPerPack)</span>
-          </li>
-        </ul>
-        <p className="text-sm text-muted-foreground">
-          <strong>How it works:</strong> Click "Download Template" to get the exact column format. Fill in your data. Then paste the CSV text or upload a .csv file. Click Preview to validate, then Import to add. Each tab also has an Export button to download current data.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          <strong>Scenarios (Tab 17)</strong> — Export your complete model as a <strong>.channelcalc</strong> file. Share it, back it up, or import it later to restore your exact configuration.
-        </p>
-      </div>
-    ),
-    highlight: "import",
-  },
-  {
-    icon: Users,
-    title: "Step 6: Three Payment Systems",
-    body: (
-      <div className="space-y-3">
-        <p>Your model has three completely separate payment systems:</p>
-        <ul className="space-y-2 text-sm">
-          <li className="flex items-start gap-2">
-            <span className="w-2 h-2 rounded-full bg-indigo-400 mt-1.5 shrink-0" />
-            <span><strong>Affiliates</strong> — External B2C referral partners. Paid on retail revenue.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
-            <span><strong>Commissions</strong> — Internal B2B sales team. Paid on wholesale/distributor revenue.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="w-2 h-2 rounded-full bg-teal-400 mt-1.5 shrink-0" />
-            <span><strong>Overrides</strong> — Named individuals on any channel. Separate from both above.</span>
-          </li>
-        </ul>
-        <p className="text-xs text-muted-foreground">
-          Each system has its own tab, its own toggle, and its own calculations. None are pre-enabled.
-        </p>
-      </div>
-    ),
-    highlight: "commissions",
-  },
-  {
-    icon: TrendingUp,
-    title: "Step 7: Forecast Cash Flow",
-    body: (
-      <div className="space-y-3">
-        <p>
-          The <strong>Cash Flow tab</strong> (amber) projects 12 months of inflows and outflows.
-          Set starting cash, payment terms, inventory lead time, and debt service.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Cash flow is the ultimate test of viability. A product can be profitable on paper but still run out of cash.
-          Watch for the red warning when balance drops below $5,000.
-        </p>
-      </div>
-    ),
-    highlight: "cashflow",
+    title: "Add shipping, overhead, and volume",
+    description: "Enter the operating assumptions that turn product cost into a useful business model.",
+    points: [
+      "Enter shipping as cost per pack, not cost per shipment. A $350 pallet with 144 packs costs about $2.43 per pack.",
+      "Add monthly overhead such as rent, salaries, and utilities, then choose which channels carry it.",
+      "Enter expected monthly volume for each product so the calculator can allocate costs and estimate profit.",
+    ],
+    note: "Only Retail has a sample shipping value. Define Wholesale and Distributor shipping for your own operation.",
+    visuals: [
+      { label: "Costs", description: "Shipping, overhead, and monthly volume", icon: Truck, tab: "costs" },
+    ],
   },
   {
     icon: BarChart3,
-    title: "Step 8: Read the Dashboard",
-    body: (
-      <div className="space-y-3">
-        <p>
-          The <strong>Dashboard</strong> (violet) is your Mission Control. Live KPIs, sanity checks against
-          industry benchmarks, and a complete audit trail of every assumption.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Use the <strong>Dependency Flow Chart</strong> (in the Guide) to visualize how every component connects.
-          Use <strong>Goal Seek</strong> to work backward from targets, and <strong>Batch What-If</strong> to compare
-          multiple scenarios at once.
-        </p>
-      </div>
-    ),
-    highlight: "dashboard",
+    title: "Review results and warnings",
+    description: "Use the results to test whether the model is profitable and whether the assumptions make sense.",
+    points: [
+      "Dashboard summarizes key metrics, model checks, and the assumptions behind the result.",
+      "Charts shows cost composition, channel comparisons, and which inputs most affect margin.",
+      "Goal Seek works backward from a target, such as finding the price needed for a desired profit.",
+    ],
+    note: "Treat model checks as prompts to review your assumptions, not as proof that the business will succeed.",
+    visuals: [
+      { label: "Dashboard", description: "Metrics, checks, and assumptions", icon: BarChart3, tab: "dashboard" },
+      { label: "Charts", description: "Cost and sensitivity visuals", icon: LineChart, tab: "charts" },
+      { label: "Goal Seek", description: "Solve for a target", icon: Target, tab: "goalseek" },
+    ],
   },
   {
-    icon: Sparkles,
-    title: "You're Ready!",
-    body: (
-      <div className="space-y-3">
-        <p>
-          That's the complete workflow. Remember: <strong>blank slate by design.</strong>
-          Every toggle, every cost, every channel is your conscious choice.
-        </p>
-        <div className="p-3 rounded-lg bg-green-50 border border-green-200">
-          <p className="text-sm text-green-800 font-medium">Quick Tips:</p>
-          <ul className="text-xs text-green-700 mt-1 space-y-1">
-            <li>Ctrl+Z undoes up to 50 steps</li>
-            <li>URL encodes your full model (shareable links)</li>
-            <li>Auto-saves every 30 seconds</li>
-            <li>Reopen this tutorial anytime via the Tutorial button in the header</li>
-          </ul>
-        </div>
-      </div>
-    ),
+    icon: Save,
+    title: "Save, compare, and share your work",
+    description: "Keep useful versions of your model so you can return to them and compare decisions.",
+    points: [
+      "Add a label and optional notes, then use Save to store a scenario in this browser.",
+      "Use Scenarios to export a .channelcalc backup, or Compare to review two saved scenarios side by side.",
+      "Use Share to copy a link containing the current model, or Export for CSV, PDF, and Excel files.",
+    ],
+    note: "Browser-saved scenarios are local to this device. Export a scenario file when you need a portable backup.",
+    visuals: [
+      { label: "Scenarios", description: "Save, restore, and export models", icon: Save, tab: "scenarios" },
+      { label: "Compare", description: "Review two scenarios side by side", icon: BarChart3, tab: "compare" },
+    ],
   },
 ];
 
-export function TutorialWalkthrough() {
-  const [open, setOpen] = useState(false);
+function TutorialDialog({
+  open,
+  onClose,
+  onOpenTab,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpenTab?: (tab: string) => void;
+}) {
   const [step, setStep] = useState(0);
-  const [dontShow, setDontShow] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let timer: number | undefined;
-
-    const clearScheduledOpen = () => {
-      if (timer !== undefined) window.clearTimeout(timer);
-      timer = undefined;
-    };
-
-    const scheduleOpen = () => {
-      clearScheduledOpen();
-      timer = window.setTimeout(() => {
-        try {
-          const seen = localStorage.getItem(TUTORIAL_KEY);
-          const flow = getFlowStage();
-          if (!seen && flow === "wizard") {
-            setFlowStage("tutorial");
-            setOpen(true);
-          }
-        } catch {
-          // The tutorial remains available from its header button.
-        }
-      }, 800);
-    };
-
-    const handleFlowChange = (event: Event) => {
-      const stage = (event as CustomEvent<FlowStage>).detail;
-      if (stage === "none") {
-        clearScheduledOpen();
-        setOpen(false);
-      } else if (stage === "wizard") {
-        scheduleOpen();
-      } else if (stage === "tutorial") {
-        clearScheduledOpen();
-      }
-    };
-
-    scheduleOpen();
-    window.addEventListener(FLOW_EVENT, handleFlowChange);
-    return () => {
-      clearScheduledOpen();
-      window.removeEventListener(FLOW_EVENT, handleFlowChange);
-    };
-  }, []);
-
-  const handleClose = () => {
-    if (dontShow) {
-      try {
-        localStorage.setItem(TUTORIAL_KEY, "true");
-      } catch {
-        // Closing the current tutorial does not require persistent storage.
-      }
-    }
-    setFlowStage("done");
-    setOpen(false);
+  const goToStep = (nextStep: number) => {
+    setStep(nextStep);
+    requestAnimationFrame(() => dialogRef.current?.scrollTo({ top: 0 }));
   };
-
+  const close = () => {
+    setStep(0);
+    onClose();
+  };
   const current = steps[step];
   const CurrentIcon = current.icon;
+  const openTab = (tab: string) => {
+    close();
+    onOpenTab?.(tab);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-      <DialogContent className="max-w-lg">
+    <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }}>
+      <DialogContent ref={dialogRef} className="max-h-[calc(100dvh-2rem)] overflow-y-auto grid-cols-[minmax(0,1fr)] sm:max-w-xl">
         <DialogHeader>
-          <div className="flex items-center gap-2 mb-1">
-            <div className={`p-1.5 rounded-lg ${step === steps.length - 1 ? "bg-green-100" : "bg-primary/10"}`}>
-              <CurrentIcon className={`h-5 w-5 ${step === steps.length - 1 ? "text-green-600" : "text-primary"}`} />
+          <div className="flex items-center gap-3">
+            <div className="rounded-lg bg-primary/10 p-2">
+              <CurrentIcon className="h-5 w-5 text-primary" />
             </div>
-            <DialogTitle className="text-base">{current.title}</DialogTitle>
+            <DialogTitle className="text-lg">{current.title}</DialogTitle>
           </div>
-          <DialogDescription className="text-xs">
-            Step {step + 1} of {steps.length}
-          </DialogDescription>
+          <DialogDescription>Step {step + 1} of {steps.length} · Essential workflow</DialogDescription>
         </DialogHeader>
 
-        <div className="text-sm space-y-3 min-h-[200px]">
-          {current.body}
+        <p className="text-sm leading-relaxed">{current.description}</p>
+        <ul className="space-y-2 text-sm leading-relaxed text-muted-foreground">
+          {current.points.map((point) => (
+            <li key={point} className="flex items-start gap-2">
+              <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
+
+        <HelpWorkflow items={current.visuals} onOpenTab={openTab} ariaLabel={`Tabs for ${current.title}`} />
+
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">
+          {current.note}
         </div>
 
-        {/* Progress bar */}
-        <div className="flex gap-1 pt-1">
-          {steps.map((_, i) => (
-            <div
-              key={i}
-              className={`h-1 flex-1 rounded-full transition-colors ${
-                i <= step ? "bg-primary" : "bg-muted"
-              }`}
-            />
+        <div className="flex items-center gap-1" aria-hidden="true">
+          {steps.map((_, index) => (
+            <div key={index} className={`h-1.5 flex-1 rounded-full ${index <= step ? "bg-primary" : "bg-muted"}`} />
           ))}
         </div>
 
-        <DialogFooter className="flex items-center justify-between flex-row">
-          <Label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-            <Checkbox checked={dontShow} onCheckedChange={(v) => setDontShow(!!v)} />
-            Don't show again
-          </Label>
+        <DialogFooter className="sticky bottom-0 z-10 flex-row items-center justify-between border-t bg-background pt-3">
+          <Button variant="ghost" size="sm" onClick={close}>Exit tutorial</Button>
           <div className="flex items-center gap-2">
             {step > 0 && (
-              <Button size="sm" variant="outline" onClick={() => setStep(step - 1)}>
-                <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back
+              <Button size="sm" variant="outline" onClick={() => goToStep(step - 1)}>
+                <ArrowLeft className="mr-1 h-4 w-4" /> Back
               </Button>
             )}
             {step < steps.length - 1 ? (
-              <Button size="sm" onClick={() => setStep(step + 1)}>
-                Next <ArrowRight className="h-3.5 w-3.5 ml-1" />
+              <Button size="sm" onClick={() => goToStep(step + 1)}>
+                Next <ArrowRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button size="sm" onClick={handleClose}>
-                <CheckCircle className="h-3.5 w-3.5 mr-1" /> Get Started
+              <Button size="sm" onClick={close}>
+                <CheckCircle className="mr-1 h-4 w-4" /> Done
               </Button>
             )}
           </div>
@@ -394,82 +185,33 @@ export function TutorialWalkthrough() {
   );
 }
 
-export function TutorialButton() {
+export function TutorialWalkthrough({ onOpenTab }: { onOpenTab?: (tab: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(0);
 
-  const handleOpen = () => {
-    setStep(0);
-    setFlowStage("tutorial");
-    setOpen(true);
-  };
+  useEffect(() => {
+    const startTutorial = () => setOpen(true);
+    window.addEventListener(START_TUTORIAL_EVENT, startTutorial);
+    return () => window.removeEventListener(START_TUTORIAL_EVENT, startTutorial);
+  }, []);
 
-  const handleButtonClose = () => {
-    setFlowStage("done");
-    setOpen(false);
-  };
+  return <TutorialDialog open={open} onClose={() => setOpen(false)} onOpenTab={onOpenTab} />;
+}
 
-  const current = steps[step];
-  const CurrentIcon = current.icon;
+export function TutorialButton({ onOpenTab }: { onOpenTab?: (tab: string) => void }) {
+  const [open, setOpen] = useState(false);
 
   return (
     <>
       <Button
         size="sm"
         variant="outline"
-        className="gap-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200"
-        onClick={handleOpen}
+        className="gap-1 border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
+        onClick={() => setOpen(true)}
+        title="Open the 5-step tutorial"
       >
         <GraduationCap className="h-4 w-4" /> Tutorial
       </Button>
-
-      <Dialog open={open} onOpenChange={(v) => { if (!v) handleButtonClose(); }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <div className="flex items-center gap-2 mb-1">
-              <div className={`p-1.5 rounded-lg ${step === steps.length - 1 ? "bg-green-100" : "bg-primary/10"}`}>
-                <CurrentIcon className={`h-5 w-5 ${step === steps.length - 1 ? "text-green-600" : "text-primary"}`} />
-              </div>
-              <DialogTitle className="text-base">{current.title}</DialogTitle>
-            </div>
-            <DialogDescription className="text-xs">
-              Step {step + 1} of {steps.length}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="text-sm space-y-3 min-h-[200px]">
-            {current.body}
-          </div>
-
-          <div className="flex gap-1 pt-1">
-            {steps.map((_, i) => (
-              <div
-                key={i}
-                className={`h-1 flex-1 rounded-full transition-colors ${
-                  i <= step ? "bg-primary" : "bg-muted"
-                }`}
-              />
-            ))}
-          </div>
-
-          <DialogFooter className="flex items-center justify-end gap-2">
-            {step > 0 && (
-              <Button size="sm" variant="outline" onClick={() => setStep(step - 1)}>
-                <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back
-              </Button>
-            )}
-            {step < steps.length - 1 ? (
-              <Button size="sm" onClick={() => setStep(step + 1)}>
-                Next <ArrowRight className="h-3.5 w-3.5 ml-1" />
-              </Button>
-            ) : (
-              <Button size="sm" onClick={handleButtonClose}>
-                <CheckCircle className="h-3.5 w-3.5 mr-1" /> Done
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <TutorialDialog open={open} onClose={() => setOpen(false)} onOpenTab={onOpenTab} />
     </>
   );
 }
