@@ -37,7 +37,8 @@ async function openView(page: Page, value: string, tabName: string) {
   if (await mobileSelect.isVisible().catch(() => false)) {
     await mobileSelect.selectOption(value)
   } else {
-    await page.getByRole('tab', { name: tabName, exact: true }).click()
+    const tab = page.getByRole('tab', { name: tabName, exact: true })
+    if (await tab.getAttribute('aria-selected') !== 'true') await tab.click()
   }
 }
 

@@ -14,7 +14,8 @@ async function openView(page: Page, value: string, tabName: string) {
   if (await mobileSelect.isVisible().catch(() => false)) {
     await mobileSelect.selectOption(value)
   } else {
-    await page.getByRole('tab', { name: tabName, exact: true }).click()
+    const tab = page.getByRole('tab', { name: tabName, exact: true })
+    if (await tab.getAttribute('aria-selected') !== 'true') await tab.click()
   }
 }
 
@@ -98,7 +99,7 @@ test.describe('mobile', () => {
     const select = page.getByLabel('Current view', { exact: true })
     await expect(select).toBeVisible()
     await expect(select).toHaveJSProperty('value', 'product')
-    await expect(page.getByRole('tablist')).toBeHidden()
+    for (const tablist of await page.getByRole('tablist').all()) await expect(tablist).toBeHidden()
 
     await openView(page, 'dashboard', '11 Dashboard')
     await expect(select).toHaveJSProperty('value', 'dashboard')

@@ -68,7 +68,8 @@ export function AuditLogTab({ state, updateState }: AuditLogTabProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
   const allCategories = useMemo(() => {
-    const cats = new Set(state.auditLog.map((e) => e.category));
+    const historyCategories = state.auditLog.map((e) => e.category);
+    const cats = new Set([...Object.keys(categoryColors), ...historyCategories]);
     return ["all", ...Array.from(cats).sort()];
   }, [state.auditLog]);
 
