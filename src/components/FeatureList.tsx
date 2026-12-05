@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
-import { List, CheckCircle } from "lucide-react";
+import { BarChart3, CheckCircle, List, Package, Save, Search, ShoppingCart } from "lucide-react";
+import { HelpWorkflow } from "@/components/HelpVisual";
 
 interface FeatureItem {
   text: string;
@@ -32,7 +35,7 @@ const groupColors: Record<string, { badge: string; text: string; border: string;
 const features: FeatureSection[] = [
   {
     number: 1,
-    title: "Blank Slate Philosophy",
+    title: "You Choose What Is Active",
     groupColor: "system",
     groupName: "Core Design",
     items: [
@@ -41,12 +44,12 @@ const features: FeatureSection[] = [
       { text: "All commission channel checkboxes start unchecked — user must assign each person to channels" },
       { text: "Wholesale/Distributor shipping defaults to $0 — user must define based on actual freight costs" },
       { text: "Only Retail shipping has a default ($2.50/pack) — consumer parcel shipping has a standard range" },
-      { text: "No hidden defaults — every assumption is visible and auditable in the Assumptions Audit Trail" },
+      { text: "Editable examples — sample products and costs are included for exploration; review and replace them with your own assumptions" },
     ],
   },
   {
     number: 2,
-    title: "Bulk Import & Export (All Tabs)",
+    title: "Bulk Import & Export",
     groupColor: "system",
     groupName: "Core Design",
     items: [
@@ -94,7 +97,7 @@ const features: FeatureSection[] = [
     groupColor: "b2c",
     groupName: "B2C Sales",
     items: [
-      { text: "Channel Toggles — Retail starts unchecked (Blank Slate). User must consciously enable" },
+      { text: "Channel Toggles — Retail starts inactive and is enabled only when you choose it" },
       { text: "Retail Price Configuration — Set direct-to-consumer selling price" },
       { text: "Per-Channel Shipping — Retail shipping cost ($/pack), defaults to $2.50 with cost-per-pack tooltip" },
       { text: "Flat Shipping Rate Per Channel — Fixed cost per pack per channel (not inherited across channels)" },
@@ -114,7 +117,7 @@ const features: FeatureSection[] = [
     groupColor: "b2b",
     groupName: "B2B Sales",
     items: [
-      { text: "Channel Toggles — Wholesale and Distributor both start unchecked (Blank Slate)" },
+      { text: "Channel Toggles — Wholesale and Distributor start inactive and are enabled only when you choose them" },
       { text: "Wholesale Discount — Percentage discount off retail price that retailers pay" },
       { text: "Distributor Discount — Deeper percentage off retail price for distributors" },
       { text: "Per-Channel Shipping — W/D shipping defaults to $0 (must be user-defined). Cost-per-pack tooltip with pallet example" },
@@ -312,7 +315,7 @@ const features: FeatureSection[] = [
     items: [
       { text: "Save Scenarios with Labels & Notes — Descriptive notes explain the rationale behind each saved state" },
       { text: "Load / Delete / Clear All — Full CRUD for saved scenarios" },
-      { text: "localStorage Persistence — Survives browser restarts" },
+      { text: "Browser Persistence — Saved scenarios survive browser restarts on this device" },
       { text: "50-Scenario Limit — Automatic FIFO when limit reached" },
     ],
   },
@@ -330,7 +333,7 @@ const features: FeatureSection[] = [
   },
   {
     number: 23,
-    title: "Temporal Audit Log (Tab 19)",
+    title: "Change History (Tab 19)",
     groupColor: "manage",
     groupName: "Management",
     items: [
@@ -339,11 +342,11 @@ const features: FeatureSection[] = [
       { text: "Category Filter — Focus on a specific area of your model" },
       { text: "Search — Filter by field name, old value, or new value" },
       { text: "Summary Stats — Total entries, categories touched, first/latest change with relative timestamps" },
-      { text: "CRUD Logging — Add/remove operations for SKUs, ingredients, overrides, commission roles, subscription plans, overhead items" },
-      { text: "Auto-Diff — Scalar changes detected automatically via state comparison" },
+      { text: "Add and Remove Logging — Tracks new and deleted products, ingredients, overrides, commission roles, subscription plans, and overhead items" },
+      { text: "Automatic Change Detection — Compares previous and current values to record edits" },
       { text: "Channel Configuration Logging — Every include/exclude change tracked for Retail, Wholesale, Distributor" },
       { text: "Subscription Plan Logging — Every plan enabled/disabled tracked" },
-      { text: "500-Entry Limit — Automatic FIFO to prevent unbounded growth" },
+      { text: "500-Entry History — Keeps the most recent entries and automatically removes the oldest" },
       { text: "Clearable — One-click clear with confirmation" },
     ],
   },
@@ -353,9 +356,9 @@ const features: FeatureSection[] = [
     groupColor: "simulate",
     groupName: "Simulate",
     items: [
-      { text: "Shadow State — Experiment without modifying your real model" },
+      { text: "Draft Changes — Experiment without modifying your actual model" },
       { text: "8 Adjustable Sliders — Retail Price, Units/Pack, Wholesale Discount, Distributor Discount, Monthly Volume, Subscription Price, Growth Rate, Churn Rate" },
-      { text: "12 Delta Cards — Real-time comparison of base vs. shadow state" },
+      { text: "12 Comparison Cards — Real-time comparison of your actual model and draft changes" },
       { text: "Apply Button — Commit shadow changes to your real model" },
       { text: "Reset Button — Revert shadow to match base state" },
     ],
@@ -367,99 +370,131 @@ const features: FeatureSection[] = [
     groupName: "System",
     items: [
       { text: "50-Step Undo/Redo — Ctrl+Z / Ctrl+Y with visual buttons in header" },
-      { text: "Auto-Save — Every 30 seconds to localStorage" },
+      { text: "Auto-Save — Saves your work every 30 seconds in this browser" },
       { text: "Session Recovery — Recovery dialog on re-open if unsaved work detected" },
-      { text: "URL State Encoding — Full model encoded in URL hash (shareable links), LZ-String compressed for 81% shorter URLs" },
+      { text: "Compact Share Links — Copies a compressed link containing your current model" },
       { text: "Dependency Flow Chart — Interactive visual diagram showing how every model component connects (horizontal/vertical toggle)" },
-      { text: "Interactive Tutorial — 9-step guided walkthrough for first-time users, re-openable via Tutorial button" },
+      { text: "Step-by-Step Tutorial — 5-step essential workflow with visual guides and direct tab links, re-openable via Tutorial" },
       { text: "PDF Export — Branded one-pager with Executive Summary, Channel Profitability, Cost Structure, Break-Even Analysis" },
       { text: "CSV Export — All key metrics in spreadsheet format" },
       { text: "Excel Export — Full data export" },
-      { text: "Onboarding Wizard — 10-step guided tour for first-time users (re-openable via \"?\" button)" },
-      { text: "Comprehensive User Guide — Complete walkthrough of all 22 tabs with Blank Slate philosophy, Cost Per Pack explanation, Import/Export Reference, and Flow Chart" },
+      { text: "Quick Tour — 3-screen orientation with a choice to continue learning or explore independently" },
+      { text: "Comprehensive User Guide — All 22 tabs with an essential workflow, common terms, cost-per-pack explanation, import reference, and model-connection chart" },
       { text: "Feature List Button — Complete inventory of all 25 feature categories organized by tab group" },
       { text: "Info Tooltips Everywhere — Detailed explanations on every input and metric" },
       { text: "Color-Coded Tool Cards — Every advanced feature in a visually distinct card" },
       { text: "Tab Color Groups — Visual navigation: Blue (Foundation), Indigo (B2C), Teal (B2B), Emerald (Ops), Violet (Dashboard), Amber (Forecast), Slate (Manage), Rose (Simulate)" },
       { text: "Mobile Responsive — Tables become card stacks on phones/tablets" },
-      { text: "Schema Migration — Automatic state migration when app updates" },
+      { text: "Compatibility Updates — Older saved models are updated automatically when the app changes" },
       { text: "Sticky Header — Toolbar stays visible while scrolling" },
     ],
   },
 ];
 
-export function FeatureList({ showLabel = false }: { showLabel?: boolean }) {
+export function FeatureList({
+  showLabel = false,
+  onOpenTab,
+}: {
+  showLabel?: boolean;
+  onOpenTab?: (tab: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleSections = features.map((section) => {
+    const sectionMatches = `${section.title} ${section.groupName}`.toLowerCase().includes(normalizedQuery);
+    if (sectionMatches) return section;
+    return {
+      ...section,
+      items: section.items.filter((item) => item.text.toLowerCase().includes(normalizedQuery)),
+    };
+  }).filter((section) => section.items.length > 0);
+
+  const openTab = (tab: string) => {
+    setOpen(false);
+    onOpenTab?.(tab);
+  };
+
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-sm">
+        <Button size="sm" title="Open the feature overview" className="gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-sm">
           <List className="h-4 w-4 text-blue-600" /> <span className={showLabel ? "inline" : "hidden sm:inline"}>Features</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto grid-cols-[minmax(0,1fr)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="text-lg flex items-center gap-2">
             <List className="h-5 w-5 text-primary" />
-            Complete Feature List
+            Feature overview
           </DialogTitle>
           <DialogDescription className="text-sm">
-            25 feature categories across 22 tabs. Each tab group has a color so you can navigate at a glance.
+            Start with the main workflows, then search or expand any of the 25 categories for details.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Color Legend */}
-        <div className="mt-2 mb-4 p-3 rounded-lg border bg-gradient-to-r from-slate-50 to-white dark:from-slate-900 dark:to-slate-950">
-          <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">Tab Color Guide</p>
-          <div className="grid grid-cols-5 gap-x-2 gap-y-1.5">
-            {[
-              { label: "Foundation", cls: "bg-blue-100 text-blue-700 border-blue-200", tabs: "1-3" },
-              { label: "B2C Sales", cls: "bg-indigo-100 text-indigo-700 border-indigo-200", tabs: "4" },
-              { label: "B2B Sales", cls: "bg-teal-100 text-teal-700 border-teal-200", tabs: "5" },
-              { label: "Operations", cls: "bg-emerald-100 text-emerald-700 border-emerald-200", tabs: "6-10" },
-              { label: "Dashboard", cls: "bg-violet-100 text-violet-700 border-violet-200", tabs: "11-13" },
-              { label: "Forecasting", cls: "bg-amber-100 text-amber-700 border-amber-200", tabs: "14-16" },
-              { label: "Management", cls: "bg-slate-100 text-slate-700 border-slate-200", tabs: "17-19" },
-              { label: "Marketing", cls: "bg-pink-100 text-pink-700 border-pink-200", tabs: "20" },
-              { label: "Shipping", cls: "bg-cyan-100 text-cyan-700 border-cyan-200", tabs: "21" },
-              { label: "Simulate", cls: "bg-rose-100 text-rose-700 border-rose-200", tabs: "●" },
-            ].map((g) => (
-              <span key={g.label} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${g.cls}`}>
-                <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0" />
-                <span className="truncate">{g.label}</span> <span className="opacity-60 font-normal shrink-0">({g.tabs})</span>
-              </span>
-            ))}
-          </div>
+        <HelpWorkflow
+          ariaLabel="Main feature workflows"
+          onOpenTab={openTab}
+          items={[
+            { label: "Product", description: "Model items and ingredients", icon: Package, tab: "product" },
+            { label: "Costs", description: "Set channels and costs", icon: ShoppingCart, tab: "costs" },
+            { label: "Dashboard", description: "Review results and warnings", icon: BarChart3, tab: "dashboard" },
+            { label: "Scenarios", description: "Save and compare options", icon: Save, tab: "scenarios" },
+          ]}
+        />
+
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search features, for example shipping or export"
+            aria-label="Search features"
+            className="pl-9"
+          />
         </div>
 
-        <div className="space-y-5 text-sm">
-          {features.map((section) => {
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {visibleSections.length} {visibleSections.length === 1 ? "category" : "categories"} shown. Select a category to expand it.
+        </p>
+
+        <div className="space-y-2 text-sm">
+          {visibleSections.map((section) => {
             const colors = groupColors[section.groupColor] || groupColors.system;
             return (
-              <section key={section.number} className={`border-l-4 ${colors.border} pl-3`}>
-                <h3 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                  <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${colors.badge} text-xs font-bold shrink-0`}>
-                    {section.number}
+              <details key={section.number} open={normalizedQuery ? true : undefined} className={`rounded-lg border border-l-4 ${colors.border} bg-card`}>
+                <summary className="cursor-pointer list-none p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="flex items-center gap-2">
+                    <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${colors.badge} text-xs font-bold`}>
+                      {section.number}
+                    </span>
+                    <span className={`min-w-0 flex-1 font-semibold ${colors.text}`}>{section.title}</span>
+                    <span className={`hidden rounded px-1.5 py-0.5 text-[10px] font-medium sm:inline ${colors.badge}`}>
+                      {colors.name}
+                    </span>
                   </span>
-                  <span className={colors.text}>{section.title}</span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded ${colors.badge} font-medium`}>
-                    {colors.name}
-                  </span>
-                </h3>
-                <ul className="space-y-1.5 ml-8">
-                  {section.items.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
-                      <CheckCircle className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${colors.text} opacity-60`} />
-                      <span className="leading-relaxed">{item.text}</span>
+                </summary>
+                <ul className="space-y-1.5 px-4 pb-4 pl-11">
+                  {section.items.map((item, index) => (
+                    <li key={index} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                      <CheckCircle className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${colors.text} opacity-60`} />
+                      <span>{item.text}</span>
                     </li>
                   ))}
                 </ul>
-              </section>
+              </details>
             );
           })}
+          {visibleSections.length === 0 && (
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              No features match “{query}”. Try a broader term such as cost, cash, or export.
+            </p>
+          )}
+        </div>
 
-          <div className="pt-4 border-t text-center text-xs text-muted-foreground">
-            Channel Calculator v12 — Blank Slate Philosophy, 22 tabs, 25 feature categories, 50+ major features, fully client-side.
-          </div>
+        <div className="border-t pt-4 text-center text-xs text-muted-foreground">
+          Channel Calculator v12 · 22 tabs · 25 feature categories · Your data stays in this browser unless you export or share it.
         </div>
       </DialogContent>
     </Dialog>
