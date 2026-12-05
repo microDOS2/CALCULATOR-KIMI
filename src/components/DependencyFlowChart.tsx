@@ -203,7 +203,7 @@ const edges = [
 ];
 
 export function DependencyFlowChart() {
-  const [horizontal, setHorizontal] = useState(true);
+  const [horizontal, setHorizontal] = useState(() => typeof window !== "undefined" && window.innerWidth >= 640);
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
 
   const activeNode = hoveredNode ? nodes.find((n) => n.id === hoveredNode) || null : null;
@@ -212,14 +212,14 @@ export function DependencyFlowChart() {
     : [];
 
   return (
-    <Card className="shadow-md">
+    <Card className="min-w-0 shadow-md">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <CardTitle className="text-sm flex items-center gap-2">
             <ToggleLeft className="h-4 w-4 text-sky-500" />
             Model Interdependency Flow
             <InfoTooltip
-              text="This diagram shows how every component of your model connects. Hover over any node to see its description, formula, and relationships. Use the toggle to switch between horizontal (left-to-right) and vertical (top-to-bottom) views."
+              text="This diagram shows how every component of your model connects. Hover, tap, click, or move keyboard focus to a node to see its description, formula, and relationships. Use the toggle to switch between horizontal and vertical views."
               label="Flow Chart"
             />
           </CardTitle>
@@ -231,8 +231,8 @@ export function DependencyFlowChart() {
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        <div className={horizontal ? "overflow-x-auto" : ""}>
+      <CardContent className="min-w-0">
+        <div className={horizontal ? "max-w-full overflow-x-auto" : "max-w-full"}>
           {/* Flow visualization */}
           <div
             className={`flex ${horizontal ? "flex-row items-start gap-3 min-w-[900px]" : "flex-col gap-4"} py-2`}
@@ -359,6 +359,9 @@ function renderNode(
 
   return (
     <button
+      type="button"
+      aria-label={`${node.label}: show model connection details`}
+      aria-pressed={isHovered}
       className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border-2 transition-all ${
         horizontal ? "min-w-[90px]" : "w-full"
       } ${node.bgColor} ${node.borderColor} ${
@@ -366,6 +369,9 @@ function renderNode(
       } ${dimmed ? "opacity-40" : "opacity-100"} hover:shadow-md cursor-pointer text-left`}
       onMouseEnter={() => setHovered(id)}
       onMouseLeave={() => setHovered(null)}
+      onClick={() => setHovered(id)}
+      onFocus={() => setHovered(id)}
+      onBlur={() => setHovered(null)}
     >
       <Icon className={`h-3.5 w-3.5 shrink-0 ${node.color}`} />
       <div className="min-w-0">
