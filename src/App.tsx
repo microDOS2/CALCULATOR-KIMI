@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCalculator } from "@/hooks/useCalculator";
 import { Header } from "@/components/Header";
@@ -8,26 +8,27 @@ import { ProductTab } from "@/components/tabs/ProductTab";
 import { ChannelsTab } from "@/components/tabs/ChannelsTab";
 import { CostsTab } from "@/components/tabs/CostsTab";
 import { PackagingTab } from "@/components/tabs/PackagingTab";
-import { POTab } from "@/components/tabs/POTab";
-import { CommissionsTab } from "@/components/tabs/CommissionsTab";
-import { ThirdPartyTab } from "@/components/tabs/ThirdPartyTab";
-import { ScenariosTab } from "@/components/tabs/ScenariosTab";
-import { CompareTab } from "@/components/tabs/CompareTab";
-import { CampaignsTab } from "@/components/tabs/CampaignsTab";
-import { ExecutiveDashboard } from "@/components/tabs/ExecutiveDashboard";
-import { GoalSeekTab } from "@/components/tabs/GoalSeekTab";
-import { BatchWhatIfTab } from "@/components/tabs/BatchWhatIfTab";
-import { ChartsTab } from "@/components/tabs/ChartsTab";
-import { SubscriptionsTab } from "@/components/tabs/SubscriptionsTab";
-import { SimulateTab } from "@/components/tabs/SimulateTab";
-import { CashFlowTab } from "@/components/tabs/CashFlowTab";
-import { AffiliatesTab } from "@/components/tabs/AffiliatesTab";
-import { B2BSalesTab } from "@/components/tabs/B2BSalesTab";
-import { OverridesTab } from "@/components/tabs/OverridesTab";
-import { AuditLogTab } from "@/components/tabs/AuditLogTab";
-import { MarketingTab } from "@/components/tabs/MarketingTab";
-import { ShippingEmployeesTab } from "@/components/tabs/ShippingEmployeesTab";
 import { TutorialWalkthrough } from "@/components/TutorialWalkthrough";
+
+const POTab = lazy(() => import("@/components/tabs/POTab").then((m) => ({ default: m.POTab })));
+const CommissionsTab = lazy(() => import("@/components/tabs/CommissionsTab").then((m) => ({ default: m.CommissionsTab })));
+const ThirdPartyTab = lazy(() => import("@/components/tabs/ThirdPartyTab").then((m) => ({ default: m.ThirdPartyTab })));
+const ScenariosTab = lazy(() => import("@/components/tabs/ScenariosTab").then((m) => ({ default: m.ScenariosTab })));
+const CompareTab = lazy(() => import("@/components/tabs/CompareTab").then((m) => ({ default: m.CompareTab })));
+const CampaignsTab = lazy(() => import("@/components/tabs/CampaignsTab").then((m) => ({ default: m.CampaignsTab })));
+const ExecutiveDashboard = lazy(() => import("@/components/tabs/ExecutiveDashboard").then((m) => ({ default: m.ExecutiveDashboard })));
+const GoalSeekTab = lazy(() => import("@/components/tabs/GoalSeekTab").then((m) => ({ default: m.GoalSeekTab })));
+const BatchWhatIfTab = lazy(() => import("@/components/tabs/BatchWhatIfTab").then((m) => ({ default: m.BatchWhatIfTab })));
+const ChartsTab = lazy(() => import("@/components/tabs/ChartsTab").then((m) => ({ default: m.ChartsTab })));
+const SubscriptionsTab = lazy(() => import("@/components/tabs/SubscriptionsTab").then((m) => ({ default: m.SubscriptionsTab })));
+const SimulateTab = lazy(() => import("@/components/tabs/SimulateTab").then((m) => ({ default: m.SimulateTab })));
+const CashFlowTab = lazy(() => import("@/components/tabs/CashFlowTab").then((m) => ({ default: m.CashFlowTab })));
+const AffiliatesTab = lazy(() => import("@/components/tabs/AffiliatesTab").then((m) => ({ default: m.AffiliatesTab })));
+const B2BSalesTab = lazy(() => import("@/components/tabs/B2BSalesTab").then((m) => ({ default: m.B2BSalesTab })));
+const OverridesTab = lazy(() => import("@/components/tabs/OverridesTab").then((m) => ({ default: m.OverridesTab })));
+const AuditLogTab = lazy(() => import("@/components/tabs/AuditLogTab").then((m) => ({ default: m.AuditLogTab })));
+const MarketingTab = lazy(() => import("@/components/tabs/MarketingTab").then((m) => ({ default: m.MarketingTab })));
+const ShippingEmployeesTab = lazy(() => import("@/components/tabs/ShippingEmployeesTab").then((m) => ({ default: m.ShippingEmployeesTab })));
 
 function App() {
   const calc = useCalculator();
@@ -226,6 +227,7 @@ function App() {
             </TabsTrigger>
           </TabsList>
 
+          <Suspense fallback={<div role="status" className="rounded-lg border bg-background p-6 text-sm text-muted-foreground">Loading view…</div>}>
           <TabsContent value="product">
             <ProductTab
               state={calc.state}
@@ -443,6 +445,7 @@ function App() {
               onApply={handleApply}
             />
           </TabsContent>
+          </Suspense>
         </Tabs>
       </main>
 

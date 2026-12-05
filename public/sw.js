@@ -1,4 +1,4 @@
-const CACHE = "channel-calculator-v2";
+const CACHE = "channel-calculator-v3";
 const APP_SHELL = ["./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
