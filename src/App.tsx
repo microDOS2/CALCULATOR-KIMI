@@ -96,6 +96,7 @@ function App() {
         unitSystem={calc.unitSystem}
         onToggleUnitSystem={calc.toggleUnitSystem}
         onSimulateClick={handleSimulateClick}
+        onOpenTab={handleTabChange}
         onUndo={calc.undo}
         onRedo={calc.redo}
         canUndo={calc.canUndo}
@@ -463,12 +464,12 @@ function App() {
       </main>
 
       {/* First-time tutorial overlay */}
-      <TutorialWalkthrough />
+      <TutorialWalkthrough onOpenTab={handleTabChange} />
       <Toaster position="bottom-right" richColors closeButton />
 
       <footer className="border-t py-6 mt-8">
         <div className="container mx-auto px-4 sm:px-6 text-center text-xs text-muted-foreground">
-          Channel Calculator v12 · Blank Slate · Per-Pack Shipping · Tutorial · Flow Chart · CSV Import · Formula-driven
+          Channel Calculator v12 · You Choose What Is Active · Per-Pack Shipping · Tutorial · Flow Chart · CSV Import · Formula-driven
         </div>
       </footer>
     </div>
