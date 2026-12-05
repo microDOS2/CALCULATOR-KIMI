@@ -9,6 +9,9 @@ import { ChannelsTab } from "@/components/tabs/ChannelsTab";
 import { CostsTab } from "@/components/tabs/CostsTab";
 import { PackagingTab } from "@/components/tabs/PackagingTab";
 import { TutorialWalkthrough } from "@/components/TutorialWalkthrough";
+import { Toaster } from "@/components/ui/sonner";
+import { buildShareUrl } from "@/lib/share";
+import type { ShareLinkPreparation } from "@/lib/share";
 
 const POTab = lazy(() => import("@/components/tabs/POTab").then((m) => ({ default: m.POTab })));
 const CommissionsTab = lazy(() => import("@/components/tabs/CommissionsTab").then((m) => ({ default: m.CommissionsTab })));
@@ -48,6 +51,15 @@ function App() {
     calc.updateState(newState);
   };
 
+  const prepareShareUrl = (): ShareLinkPreparation => {
+    if (typeof window === "undefined") return { url: null, hash: null, error: "unavailable" };
+    const prepared = buildShareUrl(calc.state, window.location.href);
+    if (prepared.url && window.location.hash !== prepared.hash) {
+      window.history.replaceState(null, "", prepared.hash);
+    }
+    return prepared;
+  };
+
   const handleTabChange = (value: string) => {
     setActiveTab(value);
     if (value === "simulate" && !calc.sensitivity.isActive) {
@@ -79,6 +91,7 @@ function App() {
       <Header
         onSaveScenario={calc.saveScenario}
         onReset={calc.resetAll}
+        onPrepareShareUrl={prepareShareUrl}
         result={calc.result}
         unitSystem={calc.unitSystem}
         onToggleUnitSystem={calc.toggleUnitSystem}
@@ -451,6 +464,7 @@ function App() {
 
       {/* First-time tutorial overlay */}
       <TutorialWalkthrough />
+      <Toaster position="bottom-right" richColors closeButton />
 
       <footer className="border-t py-6 mt-8">
         <div className="container mx-auto px-4 sm:px-6 text-center text-xs text-muted-foreground">

@@ -9,9 +9,15 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { Calculator, Download, FileSpreadsheet, FileText, Menu, Redo, RotateCcw, Save, Share2, Scale, TrendingUp, Undo, X } from "lucide-react";
 import type { CalculationResult } from "@/types/calculator";
-import { useState } from "react";
+import type { ShareLinkPreparation } from "@/lib/share";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Guide } from "@/components/Guide";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { FeatureList } from "@/components/FeatureList";
@@ -20,6 +26,7 @@ import { TutorialButton } from "@/components/TutorialWalkthrough";
 interface HeaderProps {
   onSaveScenario: (label: string, note?: string) => void;
   onReset: () => void;
+  onPrepareShareUrl: () => ShareLinkPreparation;
   result: CalculationResult;
   unitSystem: 'mg' | 'oz';
   onToggleUnitSystem: () => void;
@@ -30,10 +37,13 @@ interface HeaderProps {
   canRedo: boolean;
 }
 
-export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUnitSystem, onSimulateClick, onUndo, onRedo, canUndo, canRedo }: HeaderProps) {
+export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, unitSystem, onToggleUnitSystem, onSimulateClick, onUndo, onRedo, canUndo, canRedo }: HeaderProps) {
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [sharePending, setSharePending] = useState(false);
+  const [manualShareUrl, setManualShareUrl] = useState<string | null>(null);
+  const shareLinkInputRef = useRef<HTMLInputElement>(null);
 
   const handleSaveScenario = () => {
     onSaveScenario(label, note);
@@ -42,8 +52,32 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
     setMobileToolsOpen(false);
   };
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
+  const handleShare = async () => {
+    setSharePending(true);
+    try {
+      const prepared = onPrepareShareUrl();
+      if (prepared.error) {
+        toast.error(
+          prepared.error === "too-long" ? "Scenario too large for a share link" : "Could not create a share link",
+          { description: "Save a scenario file instead, or reduce the model and try again." },
+        );
+        return;
+      }
+
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable");
+      await navigator.clipboard.writeText(prepared.url);
+      toast.success("Share link copied", { description: "The link contains your current model." });
+    } catch {
+      const prepared = onPrepareShareUrl();
+      if (prepared.url) setManualShareUrl(prepared.url);
+    } finally {
+      setSharePending(false);
+    }
+  };
+
+  const selectShareLink = () => {
+    shareLinkInputRef.current?.focus();
+    shareLinkInputRef.current?.select();
   };
 
   const handleExport = async (format: "csv" | "pdf" | "excel") => {
@@ -126,7 +160,15 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
               <DropdownMenuItem onClick={() => handleExport("excel")}><FileSpreadsheet className="h-4 w-4 mr-2 text-green-500" /> Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" onClick={handleShare} className="shrink-0 h-8 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm" title="Copy a link containing your model data">
+          <Button
+            size="sm"
+            onClick={handleShare}
+            disabled={sharePending}
+            aria-busy={sharePending}
+            aria-label="Share model"
+            className="shrink-0 h-8 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm"
+            title="Copy a link containing your model data"
+          >
             <Share2 className="h-4 w-4 text-indigo-600" />
           </Button>
           <AlertDialog>
@@ -202,6 +244,36 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
           </div>
         </div>
       )}
+
+      <Dialog open={manualShareUrl !== null} onOpenChange={(open) => { if (!open) setManualShareUrl(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Copy your share link</DialogTitle>
+            <DialogDescription>
+              Your browser did not allow automatic clipboard access. This link contains your current model. Select it and copy it with your keyboard or device menu.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="manual-share-link">Share link</Label>
+            <Input
+              ref={shareLinkInputRef}
+              id="manual-share-link"
+              value={manualShareUrl ?? ""}
+              readOnly
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+              onClick={(event) => event.currentTarget.select()}
+              className="font-mono text-xs"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={selectShareLink}>Select link</Button>
+            <DialogClose asChild>
+              <Button>Done</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }
