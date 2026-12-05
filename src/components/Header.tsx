@@ -3,7 +3,13 @@ import { Input } from "@/components/ui/input";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Calculator, Download, FileSpreadsheet, FileText, Redo, RotateCcw, Save, Share2, Scale, TrendingUp, Undo } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Label } from "@/components/ui/label";
+import { Calculator, Download, FileSpreadsheet, FileText, Menu, Redo, RotateCcw, Save, Share2, Scale, TrendingUp, Undo, X } from "lucide-react";
 import type { CalculationResult } from "@/types/calculator";
 import { useState } from "react";
 import { Guide } from "@/components/Guide";
@@ -27,6 +33,14 @@ interface HeaderProps {
 export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUnitSystem, onSimulateClick, onUndo, onRedo, canUndo, canRedo }: HeaderProps) {
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+
+  const handleSaveScenario = () => {
+    onSaveScenario(label, note);
+    setLabel("");
+    setNote("");
+    setMobileToolsOpen(false);
+  };
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -44,7 +58,19 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
       {/* Top row: branding + main actions */}
       <div className="container mx-auto px-4 sm:px-6 flex h-14 items-center justify-between gap-3">
         <div className="flex items-center gap-3 shrink-0">
-          <Calculator className="h-5 w-5" />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="sm:hidden h-8 w-8 p-0"
+            aria-label="Help and scenario details"
+            title="Help and scenario details"
+            aria-expanded={mobileToolsOpen}
+            aria-controls="mobile-header-tools"
+            onClick={() => setMobileToolsOpen((open) => !open)}
+          >
+            {mobileToolsOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
+          <Calculator className="hidden sm:block h-5 w-5" />
           <h1 className="text-lg font-semibold tracking-tight hidden sm:block">Channel Calculator</h1>
           <span className="hidden lg:inline text-xs text-muted-foreground">v12</span>
         </div>
@@ -87,7 +113,7 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
               title="Optional notes"
             />
           </div>
-          <Button size="sm" onClick={() => { onSaveScenario(label, note); setLabel(""); setNote(""); }} className="shrink-0 h-8 bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400 shadow-sm" title="Save scenario">
+          <Button size="sm" onClick={handleSaveScenario} className="shrink-0 h-8 bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400 shadow-sm" title="Save scenario">
             <Save className="h-4 w-4 text-green-600" />
           </Button>
           <DropdownMenu>
@@ -103,11 +129,79 @@ export function Header({ onSaveScenario, onReset, result, unitSystem, onToggleUn
           <Button size="sm" onClick={handleShare} className="shrink-0 h-8 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm" title="Copy a link containing your model data">
             <Share2 className="h-4 w-4 text-indigo-600" />
           </Button>
-          <Button size="sm" onClick={onReset} className="shrink-0 h-8 w-8 p-0 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 shadow-sm" title="Reset all">
-            <RotateCcw className="h-4 w-4 text-red-600" />
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button size="sm" className="shrink-0 h-8 w-8 p-0 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 shadow-sm" title="Reset all" aria-label="Reset all">
+                <RotateCcw className="h-4 w-4 text-red-600" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reset all calculator data?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This restores every input to its default values and clears Undo history. Saved scenarios are not deleted. This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={onReset} className="bg-red-600 text-white hover:bg-red-700">
+                  Reset all
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
+
+      {mobileToolsOpen && (
+        <div id="mobile-header-tools" className="sm:hidden border-t bg-muted/20">
+          <div className="container mx-auto px-4 py-3 space-y-4">
+            <section aria-labelledby="mobile-help-heading" className="space-y-2">
+              <h2 id="mobile-help-heading" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Help &amp; guidance
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                <TutorialButton />
+                <FeatureList showLabel />
+                <Guide />
+                <OnboardingWizard showLabel />
+              </div>
+            </section>
+
+            <section aria-labelledby="mobile-scenario-heading" className="space-y-2">
+              <h2 id="mobile-scenario-heading" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Scenario details
+              </h2>
+              <div className="space-y-1">
+                <Label htmlFor="mobile-scenario-label">Label</Label>
+                <Input
+                  id="mobile-scenario-label"
+                  placeholder="Scenario label"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="mobile-scenario-notes">Notes</Label>
+                <Input
+                  id="mobile-scenario-notes"
+                  placeholder="Scenario notes"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <Button
+                onClick={handleSaveScenario}
+                className="w-full bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400"
+              >
+                <Save className="h-4 w-4 text-green-600" /> Save scenario with details
+              </Button>
+            </section>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

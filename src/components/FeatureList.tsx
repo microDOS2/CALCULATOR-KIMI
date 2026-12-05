@@ -115,7 +115,7 @@ const features: FeatureSection[] = [
     groupName: "B2B Sales",
     items: [
       { text: "Channel Toggles — Wholesale and Distributor both start unchecked (Blank Slate)" },
-      { text: "Wholesale Discount — Percentage off retail price for wholesale buyers" },
+      { text: "Wholesale Discount — Percentage discount off retail price that retailers pay" },
       { text: "Distributor Discount — Deeper percentage off retail price for distributors" },
       { text: "Per-Channel Shipping — W/D shipping defaults to $0 (must be user-defined). Cost-per-pack tooltip with pallet example" },
       { text: "Import Duty — Configurable import duty rate on distributor channel" },
@@ -388,12 +388,12 @@ const features: FeatureSection[] = [
   },
 ];
 
-export function FeatureList() {
+export function FeatureList({ showLabel = false }: { showLabel?: boolean }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
         <Button size="sm" className="gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-sm">
-          <List className="h-4 w-4 text-blue-600" /> <span className="hidden sm:inline">Features</span>
+          <List className="h-4 w-4 text-blue-600" /> <span className={showLabel ? "inline" : "hidden sm:inline"}>Features</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">

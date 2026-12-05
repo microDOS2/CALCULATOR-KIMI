@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Card, CardContent } from "@/components/ui/card";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { TrendingUp, RotateCcw, Check } from "lucide-react";
 import type { CalculatorState, CalculationResult } from "@/types/calculator";
 import { money3 } from "@/lib/calculator";
@@ -93,6 +93,9 @@ export function SensitivityPanel({
             Strategy Simulator
             <InfoTooltip text="Drag sliders to explore 'what-if' scenarios. Changes here don't affect your saved model until you click Apply. Use Reset to snap back to current values." label="Strategy Simulator" />
           </SheetTitle>
+          <SheetDescription className="pr-6 text-xs leading-relaxed">
+            Explore what-if changes with the sliders. Your model is updated only when you select Apply; closing the panel discards unapplied changes.
+          </SheetDescription>
         </SheetHeader>
 
         <div className="px-4 pb-4 space-y-4 overflow-y-auto max-h-[calc(100vh-120px)]">
