@@ -234,7 +234,7 @@ const features: FeatureSection[] = [
     groupColor: "power",
     groupName: "Dashboard & Power",
     items: [
-      { text: "10 Live KPI Cards — Blended Margin, Break-Even Revenue, Monthly Volume, COGS/Pack, Retail GP, Wholesale GP, Distributor GP, Shipping/Pack, Top Cost Driver, Tax/Campaign Impact" },
+      { text: "10 Live KPI Cards — Blended Margin, Blended Revenue / Pack, Monthly Volume, COGS/Pack, Retail GP, Wholesale GP, Distributor GP, Shipping/Pack, Top Cost Driver, Tax/Campaign Impact" },
       { text: "Industry Benchmark Overlays — Supplement industry ranges displayed on select KPIs (e.g., \"Industry: 45%-75%\")" },
       { text: "Trend Indicators — Up/down/neutral arrows with color coding" },
       { text: "Sanity Checks Panel — 9 automated validations: COGS ratio, blended margin, break-even feasibility, channel profitability, subscription churn, cash flow balance, campaign net effect, overhead ratio, override cost ratio. Sorted by severity (error/warning/ok) with detailed corrective guidance" },
@@ -248,7 +248,7 @@ const features: FeatureSection[] = [
     groupName: "Dashboard & Power",
     items: [
       { text: "Reverse Solver — Pick a target metric, pick an adjustable input, solver finds the exact value" },
-      { text: "5 Target Metrics — Total Gross Profit, Blended Gross Margin %, Break-Even Revenue, COGS/Pack, Monthly Volume" },
+      { text: "5 Target Metrics — Total Gross Profit, Blended Gross Margin %, Blended Revenue / Pack, COGS/Pack, Monthly Volume" },
       { text: "7 Adjustable Inputs — Retail Price, Wholesale Discount, Distributor Discount, Ingredient Cost (multiplier), Packaging Cost (multiplier), Shipping Cost, Monthly Volume" },
       { text: "30-Iteration Binary Search — Precision convergence with unreachable-target detection" },
     ],

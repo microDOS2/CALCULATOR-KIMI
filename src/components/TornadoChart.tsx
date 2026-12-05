@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip } from "@/components/FormulaTooltip";
 import type { CalculatorState } from "@/types/calculator";
 import { calculate } from "@/lib/calculator";
 import { money3 } from "@/lib/calculator";
@@ -99,20 +100,81 @@ function computeTornado(state: CalculatorState): TornadoRow[] {
   });
 }
 
+const tornadoRowHelp: Record<string, { meaning: string; formula: string; context: string }> = {
+  "Retail Price": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in retail price.",
+    formula: "+10%: retailPrice * 1.1 → recalculate all channels\n-10%: retailPrice / 1.1 → recalculate all channels\nDelta = totalGP(varied) - totalGP(base)",
+    context: "Usually the highest-impact lever. Increasing retail price improves all channel margins (cascades through discount tiers). Reducing price hurts all channels. Focus here first for margin improvement.",
+  },
+  "Wholesale Disc": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in wholesale discount percentage.",
+    formula: "+10%: wDisc * 1.1 (capped at 99%) → lower wholesale price\n-10%: wDisc / 1.1 → higher wholesale price\nDelta = totalGP(varied) - totalGP(base)",
+    context: "Higher wholesale discount = lower wholesale price = lower wholesale GP. Also reduces distributor price (cascade). If impact is large, your wholesale business is significant — negotiate discounts carefully.",
+  },
+  "Distributor Disc": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in distributor discount percentage.",
+    formula: "+10%: dDisc * 1.1 (capped at 99%) → lower distributor price\n-10%: dDisc / 1.1 → higher distributor price\nDelta = totalGP(varied) - totalGP(base)",
+    context: "Affects only the distributor channel. If impact is small, distributor volume is low or margin is already thin. If large, distributor pricing is critical to overall profitability.",
+  },
+  "Ingredient Cost": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in ingredient costs (all ingredients, including MOQ tiers).",
+    formula: "+10%: costPerMg * 1.1 for all ingredients and tiers\n-10%: costPerMg / 1.1 for all ingredients and tiers\nDelta = totalGP(varied) - totalGP(base)",
+    context: "Affects COGS for all channels. If this bar is long, ingredient costs dominate your economics. Focus on supplier negotiations, MOQ tier optimization, or formula reformulation.",
+  },
+  "Packaging Cost": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in packaging layer costs.",
+    formula: "+10%: costPerUnit * 1.1 for all packaging layers\n-10%: costPerUnit / 1.1 for all packaging layers\nDelta = totalGP(varied) - totalGP(base)",
+    context: "If impact is large, packaging is a major cost driver. Consider simplifying layers, reducing material costs, or negotiating with packaging suppliers.",
+  },
+  "Shipping Cost": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in retail shipping cost per pack.",
+    formula: "+10%: shippingPerPack * 1.1\n-10%: shippingPerPack / 1.1\nDelta = totalGP(varied) - totalGP(base)",
+    context: "Affects only retail channel directly (B2B shipping is separate). If impact is large, your retail volume is significant. Explore bulk shipping rates, zone optimization, or lighter packaging.",
+  },
+  "Overhead": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in overhead costs.",
+    formula: "+10%: overhead.cost * 1.1 for all overhead items\n-10%: overhead.cost / 1.1 for all overhead items\nDelta = totalGP(varied) - totalGP(base)",
+    context: "Note: Overhead does NOT affect gross profit directly (GP = revenue - COGS). This row shows zero impact because overhead is subtracted after GP. The tornado uses GP, not operating profit, for consistency.",
+  },
+  "Volume": {
+    meaning: "Sensitivity of total gross profit to ±10% changes in monthly volume.",
+    formula: "+10%: monthlyVolumes.qty * 1.1 (rounded)\n-10%: monthlyVolumes.qty / 1.1 (rounded)\nDelta = totalGP(varied) - totalGP(base)",
+    context: "Note: Volume does NOT affect per-pack gross profit directly. This row shows zero impact because GP is calculated per-pack. Volume affects total profit (GP * volume), overhead allocation, and break-even.",
+  },
+};
+
 function DivergingBar({ label, low, high, maxAbs }: { label: string; low: number; high: number; maxAbs: number }) {
   const lowPct = Math.abs(low) / maxAbs * 100;
   const highPct = Math.abs(high) / maxAbs * 100;
+  const help = tornadoRowHelp[label];
 
   return (
     <div className="grid grid-cols-[100px_1fr_1fr] gap-2 items-center text-xs">
-      <span className="text-muted-foreground truncate" title={label}>{label}</span>
+      <span className="text-muted-foreground truncate flex items-center gap-0.5" title={label}>
+        {label}
+        {help && <FieldHelp label={label} meaning={help.meaning} formula={help.formula} context={help.context} />}
+      </span>
       <div className="flex items-center justify-end gap-1">
-        <span className="tabular-nums text-red-600 w-14 text-right">{money3(low)}</span>
+        <FormulaTooltip
+          label={`${label} -10% Impact`}
+          meaning={`Profit change when ${label} decreases by 10%.`}
+          formula={`${label} / 1.1 → recalculate totalGP\nDelta = ${money3(low)}`}
+          context={low > 0 ? "Decreasing this input improves profit — this input is a cost driver." : "Decreasing this input hurts profit — this input drives revenue or margin."}
+        >
+          <span className="tabular-nums text-red-600 w-14 text-right cursor-help underline decoration-dotted">{money3(low)}</span>
+        </FormulaTooltip>
         <div className="h-5 bg-red-500 rounded-sm min-w-[2px]" style={{ width: `${lowPct}%` }} />
       </div>
       <div className="flex items-center gap-1">
         <div className="h-5 bg-green-500 rounded-sm min-w-[2px]" style={{ width: `${highPct}%` }} />
-        <span className="tabular-nums text-green-600 w-14">{money3(high)}</span>
+        <FormulaTooltip
+          label={`${label} +10% Impact`}
+          meaning={`Profit change when ${label} increases by 10%.`}
+          formula={`${label} * 1.1 → recalculate totalGP\nDelta = ${money3(high)}`}
+          context={high > 0 ? "Increasing this input improves profit — this input drives revenue or margin." : "Increasing this input hurts profit — this input is a cost driver."}
+        >
+          <span className="tabular-nums text-green-600 w-14 cursor-help underline decoration-dotted">{money3(high)}</span>
+        </FormulaTooltip>
       </div>
     </div>
   );
@@ -139,9 +201,18 @@ export function TornadoChart({ state }: TornadoChartProps) {
       <CardContent className="space-y-3">
         {/* Header */}
         <div className="grid grid-cols-[100px_1fr_1fr] gap-2 text-xs text-muted-foreground border-b pb-1">
-          <span>Input</span>
-          <span className="text-right pr-2">-10% Impact</span>
-          <span>+10% Impact</span>
+          <span className="flex items-center gap-1">
+            Input
+            <FieldHelp label="Input Column" meaning="The business input being varied by ±10%." formula="Each input is increased and decreased by 10% independently while all others are held constant." context="Inputs are sorted by maximum absolute impact. The top inputs are your highest-leverage optimization targets." />
+          </span>
+          <span className="text-right pr-2 flex items-center justify-end gap-1">
+            -10% Impact
+            <FieldHelp label="-10% Impact" meaning="Change in total gross profit when the input is decreased by 10%." formula="Delta = totalGP(input / 1.1) - totalGP(base)" context="Red = profit decrease. Green = profit increase. The direction reveals whether the input is a cost (decreasing helps) or revenue driver (decreasing hurts)." />
+          </span>
+          <span className="flex items-center gap-1">
+            +10% Impact
+            <FieldHelp label="+10% Impact" meaning="Change in total gross profit when the input is increased by 10%." formula="Delta = totalGP(input * 1.1) - totalGP(base)" context="Green = profit increase. Red = profit decrease. The direction reveals whether the input is a revenue driver (increasing helps) or cost (increasing hurts)." />
+          </span>
         </div>
 
         {data.map((row) => (
@@ -152,9 +223,11 @@ export function TornadoChart({ state }: TornadoChartProps) {
         <div className="flex items-center justify-center gap-4 pt-2 text-xs text-muted-foreground border-t">
           <span className="flex items-center gap-1">
             <span className="w-3 h-3 rounded-sm bg-red-500 inline-block" /> = Profit decrease
+            <FieldHelp label="Red Bar" meaning="Red indicates that the corresponding change reduced total gross profit." formula="Red when delta < 0" context="For cost inputs (ingredients, shipping), increasing them creates red bars. For revenue inputs (price), decreasing them creates red bars." />
           </span>
           <span className="flex items-center gap-1">
             <span className="w-3 h-3 rounded-sm bg-green-500 inline-block" /> = Profit increase
+            <FieldHelp label="Green Bar" meaning="Green indicates that the corresponding change increased total gross profit." formula="Green when delta > 0" context="For revenue inputs (price), increasing them creates green bars. For cost inputs, decreasing them creates green bars." />
           </span>
         </div>
       </CardContent>

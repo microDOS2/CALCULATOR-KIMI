@@ -7,7 +7,7 @@ import {
 
 import type { CalculatorState, CalculationResult, CashFlowMonth, CashFlowWeek } from "@/types/calculator";
 import { money3, money } from "@/lib/calculator";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
 import { FormulaTooltip } from "@/components/FormulaTooltip";
 import { CashFlowChart } from "@/components/CashFlowChart";
 import { DesktopTable, MobileOnly } from "@/components/ResponsiveTable";
@@ -118,7 +118,12 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
 
       {/* Alert Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <FormulaTooltip label="Starting Cash" formula={`Initial bank balance = ${money3(cf.startingCash)}`}>
+        <FormulaTooltip
+          label="Starting Cash"
+          formula={`state.startingCashBalance\n= ${money3(cf.startingCash)}`}
+          meaning="Your bank balance at the beginning of the forecast."
+          context="All cash flows build on this foundation. If starting cash is too low, you may run negative before revenue collections catch up."
+        >
           <Card className="cursor-help bg-primary/5">
             <CardContent className="p-3">
               <div className="text-xs text-muted-foreground">Starting Cash</div>
@@ -127,7 +132,12 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
           </Card>
         </FormulaTooltip>
 
-        <FormulaTooltip label="Lowest Balance" formula={`Deepest cash trough = ${money3(cf.lowestBalance)} in month ${cf.lowestBalanceMonth}`}>
+        <FormulaTooltip
+          label="Lowest Balance"
+          formula={`min(endingBalance) across all months\n= ${money3(cf.lowestBalance)} in month ${cf.lowestBalanceMonth}`}
+          meaning="The deepest cash trough during the 12-month forecast."
+          context="If negative, this is how much additional funding you need to avoid insolvency. The month tells you when the crunch hits."
+        >
           <Card className={`cursor-help ${cf.lowestBalance < 0 ? "bg-red-50 dark:bg-red-900/20" : "bg-green-50 dark:bg-green-900/20"}`}>
             <CardContent className="p-3">
               <div className="text-xs text-muted-foreground">Lowest Balance</div>
@@ -137,7 +147,12 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
           </Card>
         </FormulaTooltip>
 
-        <FormulaTooltip label="Cash Breakeven" formula={`First month ending balance stays positive = ${cf.cashBreakevenMonth ?? "N/A"}`}>
+        <FormulaTooltip
+          label="Cash Breakeven"
+          formula={`First month of the final uninterrupted positive run through month 12\n= ${cf.cashBreakevenMonth ? `Mo ${cf.cashBreakevenMonth}` : "N/A"}`}
+          meaning="The first month where your ending balance stays positive through month 12 without dipping negative again."
+          context="This is a sustained-positive breakeven, not just any month with a positive balance. Null if month 12 is not positive."
+        >
           <Card className="cursor-help bg-blue-50 dark:bg-blue-900/20">
             <CardContent className="p-3">
               <div className="text-xs text-muted-foreground">Cash Breakeven</div>
@@ -146,7 +161,12 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
           </Card>
         </FormulaTooltip>
 
-        <FormulaTooltip label="12-Month Net Flow" formula={`Total in - Total out = ${money3(cf.totalNetFlow)}`}>
+        <FormulaTooltip
+          label="12-Month Net Flow"
+          formula={`totalCashIn - totalCashOut\n= ${money3(cf.totalNetFlow)}`}
+          meaning="Total cash collected minus total cash spent over the full 12 months."
+          context="Positive means you accumulated cash over the year. Negative means you burned cash. This is the bottom-line cash movement."
+        >
           <Card className={`cursor-help ${cf.totalNetFlow >= 0 ? "bg-green-50 dark:bg-green-900/20" : "bg-red-50 dark:bg-red-900/20"}`}>
             <CardContent className="p-3">
               <div className="text-xs text-muted-foreground">12-Mo Net Flow</div>
@@ -181,7 +201,11 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
               <Label htmlFor="starting-cash" className="text-xs font-medium flex items-center gap-1">
                 <Wallet className="h-3 w-3 text-teal-500" />
                 Starting Cash ($)
-                <InfoTooltip text="Your bank balance at the start of the forecast period. This is the foundation all cash flows build on." label="Starting Cash" />
+                <FieldHelp
+                  label="Starting Cash"
+                  meaning="Your bank balance at the start of the forecast period."
+                  context="This is the foundation all cash flows build on. A higher starting balance delays the cash crunch and may improve your breakeven month."
+                />
               </Label>
               <Input
                 id="starting-cash"
@@ -196,7 +220,12 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
               <Label htmlFor="lead-time" className="text-xs font-medium flex items-center gap-1">
                 <Clock className="h-3 w-3 text-teal-500" />
                 Lead Time (days)
-                <InfoTooltip text="Days from placing a purchase order with your supplier to receiving the goods. Combined with the longest supplier payment term across all ingredients to determine when COGS cash outflow happens." label="Lead Time" />
+                <FieldHelp
+                  label="Lead Time"
+                  meaning="Days from placing a purchase order with your supplier to receiving the goods."
+                  formula="cogsDelayMonths = ceil((leadTimeDays + maxSupplierPaymentDays) / 30)"
+                  context="Combined with the longest supplier payment term across all ingredients to determine when COGS cash outflow happens. Longer lead time = later COGS payment = more cash tied up in inventory."
+                />
               </Label>
               <Input
                 id="lead-time"
@@ -211,7 +240,12 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
               <Label htmlFor="debt-service" className="text-xs font-medium flex items-center gap-1">
                 <Landmark className="h-3 w-3 text-teal-500" />
                 Debt Service ($/mo)
-                <InfoTooltip text="Fixed monthly loan or debt payments. Paid regardless of sales volume. Shown in the Debt Service card below for detail." label="Debt Service" />
+                <FieldHelp
+                  label="Debt Service"
+                  meaning="Fixed monthly loan or debt payments."
+                  formula="debtPaid = debtServiceMonthly (every month)"
+                  context="Paid regardless of sales volume. Shown as a recurring cash outflow each month. Reduce debt service to improve cash flow."
+                />
               </Label>
               <Input
                 id="debt-service"
@@ -228,11 +262,24 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
             <Label className="text-xs font-medium flex items-center gap-1">
               <Truck className="h-3.5 w-3.5 text-teal-500" />
               Customer Payment Terms (days after sale)
-              <InfoTooltip text="How many days after a sale before you collect cash from each channel. Retail is typically immediate, wholesale often NET 30, and distributor NET 60 or 90. These delays directly affect your cash flow timing. Separately, COGS outflow is timed by lead time + supplier payment days (set per ingredient)." label="Payment Terms" />
+              <FieldHelp
+                label="Payment Terms"
+                meaning="How many days after a sale before you collect cash from each channel."
+                formula="delayMonths = ceil(paymentTermsDays / 30)\nrevenueCollected in month m = revenue from month (m - delayMonths)"
+                context="Retail is typically immediate (0–7 days), wholesale often NET 30, and distributor NET 60 or 90. These delays directly affect your cash flow timing and can create a cash crunch even when the business is profitable on paper."
+              />
             </Label>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="pay-terms-retail" className="text-xs text-muted-foreground">Retail</Label>
+                <Label htmlFor="pay-terms-retail" className="text-xs text-muted-foreground flex items-center gap-1">
+                  Retail
+                  <FieldHelp
+                    label="Retail Payment Terms"
+                    meaning="Days from retail sale to cash collection."
+                    formula="retailDelay = ceil(retailDays / 30)"
+                    context="Retail sales typically collect fastest (often immediate or within a few days). Shorter terms improve cash flow."
+                  />
+                </Label>
                 <Input
                   id="pay-terms-retail"
                   type="number"
@@ -243,7 +290,15 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="pay-terms-wholesale" className="text-xs text-muted-foreground">Wholesale</Label>
+                <Label htmlFor="pay-terms-wholesale" className="text-xs text-muted-foreground flex items-center gap-1">
+                  Wholesale
+                  <FieldHelp
+                    label="Wholesale Payment Terms"
+                    meaning="Days from wholesale sale to cash collection."
+                    formula="wholesaleDelay = ceil(wholesaleDays / 30)"
+                    context="Wholesale buyers often negotiate NET 30–60 terms. Longer terms mean more working capital required."
+                  />
+                </Label>
                 <Input
                   id="pay-terms-wholesale"
                   type="number"
@@ -254,7 +309,15 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="pay-terms-distributor" className="text-xs text-muted-foreground">Distributor</Label>
+                <Label htmlFor="pay-terms-distributor" className="text-xs text-muted-foreground flex items-center gap-1">
+                  Distributor
+                  <FieldHelp
+                    label="Distributor Payment Terms"
+                    meaning="Days from distributor sale to cash collection."
+                    formula="distributorDelay = ceil(distributorDays / 30)"
+                    context="Distributors often have the longest payment terms (NET 60–90). This creates the biggest cash flow lag and working capital need."
+                  />
+                </Label>
                 <Input
                   id="pay-terms-distributor"
                   type="number"
@@ -325,7 +388,10 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
             {state.capitalExpenditures.map((capex, idx) => (
               <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
                 <div className="space-y-0.5">
-                  <Label htmlFor={`capex-name-${idx}`} className="text-[10px] text-muted-foreground">Name</Label>
+                  <Label htmlFor={`capex-name-${idx}`} className="text-[10px] text-muted-foreground">
+                    Name
+                    <InfoTooltip text="Descriptive name for this capital expenditure (e.g., 'CNC Machine', 'Delivery Van', 'Warehouse Buildout'). For reference only." label="CapEx Name" />
+                  </Label>
                   <Input
                     id={`capex-name-${idx}`}
                     className="h-7 text-xs"
@@ -339,7 +405,15 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                   />
                 </div>
                 <div className="space-y-0.5">
-                  <Label htmlFor={`capex-amount-${idx}`} className="text-[10px] text-muted-foreground">Amount ($)</Label>
+                  <Label htmlFor={`capex-amount-${idx}`} className="text-[10px] text-muted-foreground">
+                    Amount ($)
+                    <FieldHelp
+                      label="CapEx Amount"
+                      meaning="Total cash outflow for this capital expenditure."
+                      formula="capexPaid in month m = Σ(capex.amount) where capex.month == m"
+                      context="Appears as a one-time cash outflow in the specified month. Unlike operating costs, CapEx does not repeat monthly."
+                    />
+                  </Label>
                   <Input
                     id={`capex-amount-${idx}`}
                     type="number"
@@ -355,7 +429,10 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                   />
                 </div>
                 <div className="space-y-0.5">
-                  <Label htmlFor={`capex-month-${idx}`} className="text-[10px] text-muted-foreground">Month</Label>
+                  <Label htmlFor={`capex-month-${idx}`} className="text-[10px] text-muted-foreground">
+                    Month
+                    <InfoTooltip text="Which month (1–12) this capital expenditure is paid. The cash outflow appears in that month's cash flow table." label="CapEx Month" />
+                  </Label>
                   <div className="flex items-center gap-1">
                     <Input
                       id={`capex-month-${idx}`}
@@ -418,7 +495,15 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
           </CardHeader>
           <CardContent className="space-y-3 pt-0">
             <div className="space-y-1.5">
-              <Label htmlFor="debt-service-monthly" className="text-xs font-medium">Monthly Debt Payment ($)</Label>
+              <Label htmlFor="debt-service-monthly" className="text-xs font-medium flex items-center gap-1">
+                Monthly Debt Payment ($)
+                <FieldHelp
+                  label="Monthly Debt Payment"
+                  meaning="Total monthly loan or debt payment across all loans."
+                  formula="debtPaid = debtServiceMonthly (every month, months 1–12)"
+                  context="A recurring fixed cash outflow regardless of sales volume. Paid every month in the cash flow projection. Reducing debt service improves monthly net cash flow."
+                />
+              </Label>
               <div className="flex items-center gap-2">
                 <Input
                   id="debt-service-monthly"
@@ -465,7 +550,7 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
         <CardHeader>
           <CardTitle className="text-base">
             {isWeekly ? "Weekly Cash Flow" : "Monthly Cash Flow"}
-            <InfoTooltip text="Tracks cash in (revenue collected, subscriptions) and cash out (COGS, overhead, debt, CapEx) over time. Ending balance rolls forward as the next period's starting balance." label="Cash Flow" />
+            <InfoTooltip text="Tracks cash in (revenue collected, subscriptions) and cash out (COGS, overhead, debt, CapEx) over time. Ending balance rolls forward as the next period's starting balance. COGS outflow is delayed by lead time + max supplier payment days. Revenue collection is delayed by channel-specific payment terms." label="Cash Flow" />
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -474,37 +559,129 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{isWeekly ? "Week" : "Month"}</TableHead>
+                    <TableHead>
+                      {isWeekly ? "Week" : "Month"}
+                      <InfoTooltip text={isWeekly ? "Week number (1–52) of the forecast. Weekly values are interpolated by dividing monthly cash flows by 52/12 ≈ 4.33 weeks per month." : "Calendar month (Jan–Dec) of the projection."} label={isWeekly ? "Week" : "Month"} />
+                    </TableHead>
                     <TableHead className="text-right">
                       Starting
-                      <InfoTooltip text="Bank balance at the start of this period. Carried forward from the previous period's ending balance." label="Starting Balance" />
+                      <FieldHelp
+                        label="Starting Balance"
+                        meaning="Bank balance at the start of this period."
+                        formula="previousPeriod.endingBalance"
+                        context="Carried forward from the previous period's ending balance. This is the cash you have available before any period activity."
+                      />
                     </TableHead>
                     <TableHead className="text-right text-green-600">
                       Cash In
-                      <InfoTooltip text="All cash received this period: revenue from sales (after payment term delays) plus subscription payments." label="Cash In" />
+                      <FieldHelp
+                        label="Cash In"
+                        meaning="All cash received this period."
+                        formula="revenueCollected + subscriptionRevenue\nrevenueCollected = Σ(channelRevenue from month m - delayMonths)"
+                        context="Revenue is collected after channel-specific payment term delays. Subscription revenue is collected in the same month (no delay)."
+                      />
                     </TableHead>
                     <TableHead className="text-right text-red-500">
                       Cash Out
-                      <InfoTooltip text="All cash paid this period: COGS (after inventory lead time + longest supplier payment term), overhead, commissions, marketing, shipping employees, debt, and capital expenditures." label="Cash Out" />
+                      <FieldHelp
+                        label="Cash Out"
+                        meaning="All cash paid this period."
+                        formula="cogsPaid + overhead + commissions + overrides + debt + CapEx + marketing + shipping"
+                        context="COGS is delayed by lead time + max supplier payment days. All other outflows (overhead, commissions, debt, marketing, shipping) are paid in the current month."
+                      />
                     </TableHead>
                     <TableHead className="text-right">
                       Net
-                      <InfoTooltip text="Net cash flow = Cash In minus Cash Out. Positive means more money came in than went out." label="Net Cash Flow" />
+                      <FieldHelp
+                        label="Net Cash Flow"
+                        meaning="Cash in minus cash out for the period."
+                        formula="cashIn - cashOut"
+                        context="Positive means more money came in than went out. Negative means you burned cash this period."
+                      />
                     </TableHead>
                     <TableHead className="text-right">
                       Ending
-                      <InfoTooltip text="Bank balance at end of this period = Starting + Net. Rolls forward as next period's starting balance." label="Ending Balance" />
+                      <FieldHelp
+                        label="Ending Balance"
+                        meaning="Bank balance at end of this period."
+                        formula="startingBalance + netCashFlow"
+                        context="Rolls forward as next period's starting balance. If negative, you're in a cash deficit and need additional funding."
+                      />
                     </TableHead>
                     {!isWeekly && (
                       <>
-                        <TableHead className="text-right text-xs">Revenue</TableHead>
-                        <TableHead className="text-right text-xs">COGS</TableHead>
-                        <TableHead className="text-right text-xs">Overhead</TableHead>
-                        <TableHead className="text-right text-xs">Commissions</TableHead>
-                        <TableHead className="text-right text-xs">Marketing</TableHead>
-                        <TableHead className="text-right text-xs">Ship Labor</TableHead>
-                        <TableHead className="text-right text-xs">Ship Materials</TableHead>
-                        <TableHead className="text-right text-xs">Debt/CapEx</TableHead>
+                        <TableHead className="text-right text-xs">
+                          Revenue
+                          <FieldHelp
+                            label="Revenue Collected"
+                            meaning="Channel revenue actually collected in this month."
+                            formula="Σ(channelRevenue from month m - channelDelayMonths)"
+                            context="Only revenue from sales that have passed their payment term delay is collected. Early months may show $0 if payment terms are longer than the month number."
+                          />
+                        </TableHead>
+                        <TableHead className="text-right text-xs">
+                          COGS
+                          <FieldHelp
+                            label="COGS Paid"
+                            meaning="Cost of goods sold paid in cash this month."
+                            formula="m > cogsDelayMonths ? monthlyCogsPerPack × totalMonthlyVolume + subscriptionCOGS : 0\ncogsDelayMonths = ceil((leadTime + maxSupplierPaymentDays) / 30)"
+                            context="Delayed by inventory lead time plus the longest supplier payment term across all ingredients. Early months show $0 until the delay period passes."
+                          />
+                        </TableHead>
+                        <TableHead className="text-right text-xs">
+                          Overhead
+                          <FieldHelp
+                            label="Overhead Paid"
+                            meaning="Total overhead and third-party costs paid this month."
+                            formula="manualOverheadTotal + (includeThirdParty ? thirdPartyTotal : 0)"
+                            context="Fixed monthly overhead paid every month regardless of sales volume. Includes manual overhead items and any enabled third-party company costs."
+                          />
+                        </TableHead>
+                        <TableHead className="text-right text-xs">
+                          Commissions
+                          <FieldHelp
+                            label="Commissions Paid"
+                            meaning="Total sales commissions and bonuses paid this month."
+                            formula="Σ(baseSalary + commission + bonus) for all salespersons, RSMs, VPs, and President"
+                            context="Includes fixed base salaries plus performance-based commissions and achievement bonuses. Paid every month."
+                          />
+                        </TableHead>
+                        <TableHead className="text-right text-xs">
+                          Marketing
+                          <FieldHelp
+                            label="Marketing Costs"
+                            meaning="Total marketing employee salaries and expenses this month."
+                            formula="marketingEnabled ? Σ(salaries) + Σ(expenses) : 0\nsalary = isHourly ? hourlyRate × hoursPerWeek × 52/12 : monthlySalary"
+                            context="Hourly marketing employees use 52/12 conversion (weekly hours to monthly equivalent). Only paid if marketing is enabled."
+                          />
+                        </TableHead>
+                        <TableHead className="text-right text-xs">
+                          Ship Labor
+                          <FieldHelp
+                            label="Shipping Labor"
+                            meaning="Total shipping employee salaries and production bonuses this month."
+                            formula="shippingEmployeesEnabled ? Σ(salaries) + Σ(bonuses) : 0\nsalary = isHourly ? hourlyRate × hoursPerWeek × 52/12 : monthlySalary\nbonus = perItemBonusEnabled ? perItemBonus × totalMonthlyVolume : 0"
+                            context="Hourly shipping employees use 52/12 conversion. Bonuses are volume-based and scale with monthly pack volume. Only paid if shipping employees are enabled."
+                          />
+                        </TableHead>
+                        <TableHead className="text-right text-xs">
+                          Ship Materials
+                          <FieldHelp
+                            label="Shipping Materials"
+                            meaning="Total cost of shipping materials (boxes, tape, labels, etc.) this month."
+                            formula="Σ(shippingMaterial.costPerPack) × totalMonthlyVolume"
+                            context="Variable cost that scales with pack volume. Always applies — independent of the shipping employee toggle."
+                          />
+                        </TableHead>
+                        <TableHead className="text-right text-xs">
+                          Debt/CapEx
+                          <FieldHelp
+                            label="Debt & CapEx"
+                            meaning="Debt service payments plus capital expenditures in this month."
+                            formula="debtServiceMonthly + Σ(CapEx.amount where month == current)"
+                            context="Debt is a fixed monthly outflow. CapEx is a one-time outflow in the specified month only."
+                          />
+                        </TableHead>
                       </>
                     )}
                   </TableRow>
@@ -559,20 +736,68 @@ export function CashFlowTab({ state, result, isWeekly, onToggleWeekly, updateSta
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                          <div><span className="text-muted-foreground">Start:</span> {money(row.startingBalance)}</div>
-                          <div><span className="text-green-600">In:</span> {money(row.cashIn)}</div>
-                          <div><span className="text-red-500">Out:</span> {money(row.cashOut)}</div>
-                          <div><span className="font-medium">Net:</span> {money(row.netCashFlow)}</div>
+                          <div>
+                            <span className="text-muted-foreground">Start:</span>{" "}
+                            <FieldHelp label="Starting" meaning="Balance at period start." formula="previousPeriod.endingBalance" context="Carried forward." />
+                            {money(row.startingBalance)}
+                          </div>
+                          <div>
+                            <span className="text-green-600">In:</span>{" "}
+                            <FieldHelp label="Cash In" meaning="Cash received this period." formula="revenueCollected + subscriptionRevenue" context="After payment term delays." />
+                            {money(row.cashIn)}
+                          </div>
+                          <div>
+                            <span className="text-red-500">Out:</span>{" "}
+                            <FieldHelp label="Cash Out" meaning="Cash paid this period." formula="COGS + OH + commissions + overrides + debt + CapEx + marketing + shipping" context="COGS is delayed by lead time + supplier terms." />
+                            {money(row.cashOut)}
+                          </div>
+                          <div>
+                            <span className="font-medium">Net:</span>{" "}
+                            <FieldHelp label="Net" meaning="Cash in minus cash out." formula="cashIn - cashOut" context="Positive = accumulating cash." />
+                            {money(row.netCashFlow)}
+                          </div>
                           {!isWeekly && (
                             <>
-                              <div><span className="text-muted-foreground">Rev:</span> {money(row.revenueCollected ?? 0)}</div>
-                              <div><span className="text-muted-foreground">COGS:</span> {money(row.cogsPaid ?? 0)}</div>
-                              <div><span className="text-muted-foreground">OH:</span> {money(row.overheadPaid ?? 0)}</div>
-                              <div><span className="text-muted-foreground">Comm:</span> {money(row.commissionsPaid ?? 0)}</div>
-                              <div><span className="text-muted-foreground">Mktg:</span> {money((row.marketingSalaryTotal ?? 0) + (row.marketingExpenseTotal ?? 0))}</div>
-                              <div><span className="text-muted-foreground">Ship L:</span> {money((row.shippingSalaryTotal ?? 0) + (row.shippingBonusTotal ?? 0))}</div>
-                              <div><span className="text-muted-foreground">Ship M:</span> {money(row.shippingMaterialsTotal ?? 0)}</div>
-                              <div><span className="text-muted-foreground">Debt/ CapEx:</span> {money((row.debtServicePaid ?? 0) + (row.capexPaid ?? 0))}</div>
+                              <div>
+                                <span className="text-muted-foreground">Rev:</span>{" "}
+                                <FieldHelp label="Revenue" meaning="Revenue collected this month." formula="Σ(channel revenue from m - delayMonths)" context="After payment term delays." />
+                                {money(row.revenueCollected ?? 0)}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">COGS:</span>{" "}
+                                <FieldHelp label="COGS" meaning="COGS paid this month." formula="m > cogsDelay ? monthlyCogs × volume + subCOGS : 0" context="Delayed by lead time + supplier terms." />
+                                {money(row.cogsPaid ?? 0)}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">OH:</span>{" "}
+                                <FieldHelp label="Overhead" meaning="Overhead paid this month." formula="manualOH + thirdParty (if enabled)" context="Fixed monthly cost." />
+                                {money(row.overheadPaid ?? 0)}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Comm:</span>{" "}
+                                <FieldHelp label="Commissions" meaning="Commissions paid this month." formula="Σ(base + commission + bonus)" context="All sales team compensation." />
+                                {money(row.commissionsPaid ?? 0)}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Mktg:</span>{" "}
+                                <FieldHelp label="Marketing" meaning="Marketing costs this month." formula="Σ(salaries) + Σ(expenses)" context="Hourly uses 52/12 conversion." />
+                                {money((row.marketingSalaryTotal ?? 0) + (row.marketingExpenseTotal ?? 0))}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Ship L:</span>{" "}
+                                <FieldHelp label="Ship Labor" meaning="Shipping labor costs this month." formula="Σ(salaries) + Σ(bonuses)" context="Hourly uses 52/12. Bonuses scale with volume." />
+                                {money((row.shippingSalaryTotal ?? 0) + (row.shippingBonusTotal ?? 0))}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Ship M:</span>{" "}
+                                <FieldHelp label="Ship Materials" meaning="Shipping materials this month." formula="Σ(materialCostPerPack) × totalMonthlyVolume" context="Always applies, independent of employee toggle." />
+                                {money(row.shippingMaterialsTotal ?? 0)}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Debt/ CapEx:</span>{" "}
+                                <FieldHelp label="Debt/CapEx" meaning="Debt and CapEx paid this month." formula="debtServiceMonthly + CapEx in this month" context="Debt recurs; CapEx is one-time." />
+                                {money((row.debtServicePaid ?? 0) + (row.capexPaid ?? 0))}
+                              </div>
                             </>
                           )}
                         </div>

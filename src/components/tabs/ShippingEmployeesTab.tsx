@@ -6,7 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { Plus, Trash2, Truck, PackageCheck, ExternalLink, Box, Package, Container, AlertTriangle } from "lucide-react";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip } from "@/components/FormulaTooltip";
 import type { ShippingEmployee, ShippingMaterial, CalculatorState } from "@/types/calculator";
 import { money } from "@/lib/calculator";
 import { CsvImportCard } from "@/components/CsvImportCard";
@@ -105,7 +106,7 @@ export function ShippingEmployeesTab({
                     <Package className="h-3.5 w-3.5 text-indigo-500" />
                     <p className="text-[10px] text-muted-foreground font-medium">RETAIL — CONSUMER PARCEL</p>
                   </div>
-                  <div className="relative">
+                  <div className="relative flex items-center">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
                     <Input
                       id="ship-emp-retail"
@@ -114,8 +115,14 @@ export function ShippingEmployeesTab({
                       inputMode="decimal"
                       value={state.shippingPerPack}
                       onChange={(e) => updateState({ shippingPerPack: Math.max(0, Number(e.target.value)) })}
-                      className="pl-5 h-9 font-bold text-indigo-700"
+                      className="pl-5 h-9 font-bold text-indigo-700 flex-1"
                       placeholder="0.00"
+                    />
+                    <FieldHelp
+                      label="Retail Shipping Cost"
+                      meaning="Per-pack carrier cost for retail channel (consumer parcel delivery)."
+                      formula={`Current = $${state.shippingPerPack}/pack`}
+                      context="Used when includeShip=true and useShippingRateTable=false. If rate table is enabled, this is overridden by weight-based lookup. Affects operating profit per retail pack."
                     />
                   </div>
                   <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">Default: $2.50</span>
@@ -127,7 +134,7 @@ export function ShippingEmployeesTab({
                     <Container className="h-3.5 w-3.5 text-teal-500" />
                     <p className="text-[10px] text-muted-foreground font-medium">WHOLESALE — PALLET/FREIGHT</p>
                   </div>
-                  <div className="relative">
+                  <div className="relative flex items-center">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
                     <Input
                       id="ship-emp-wholesale"
@@ -136,8 +143,14 @@ export function ShippingEmployeesTab({
                       inputMode="decimal"
                       value={state.shippingPerPackW}
                       onChange={(e) => updateState({ shippingPerPackW: Math.max(0, Number(e.target.value)) })}
-                      className="pl-5 h-9 font-bold text-teal-700"
+                      className="pl-5 h-9 font-bold text-teal-700 flex-1"
                       placeholder="Enter cost..."
+                    />
+                    <FieldHelp
+                      label="Wholesale Shipping Cost"
+                      meaning="Per-pack carrier cost for wholesale channel (pallet or LTL freight)."
+                      formula={`Current = $${state.shippingPerPackW}/pack`}
+                      context="No default — must be set based on your freight carrier rates. Typically much lower per pack than retail due to pallet efficiencies. Affects operating profit per wholesale pack."
                     />
                   </div>
                   {state.shippingPerPackW === 0 ? (
@@ -155,7 +168,7 @@ export function ShippingEmployeesTab({
                     <Container className="h-3.5 w-3.5 text-teal-700" />
                     <p className="text-[10px] text-muted-foreground font-medium">DISTRIBUTOR — FREIGHT/LTL</p>
                   </div>
-                  <div className="relative">
+                  <div className="relative flex items-center">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
                     <Input
                       id="ship-emp-distributor"
@@ -164,8 +177,14 @@ export function ShippingEmployeesTab({
                       inputMode="decimal"
                       value={state.shippingPerPackD}
                       onChange={(e) => updateState({ shippingPerPackD: Math.max(0, Number(e.target.value)) })}
-                      className="pl-5 h-9 font-bold text-teal-800"
+                      className="pl-5 h-9 font-bold text-teal-800 flex-1"
                       placeholder="Enter cost..."
+                    />
+                    <FieldHelp
+                      label="Distributor Shipping Cost"
+                      meaning="Per-pack carrier cost for distributor channel (freight or LTL to distribution centers)."
+                      formula={`Current = $${state.shippingPerPackD}/pack`}
+                      context="No default — must be set based on your freight agreements. Usually the lowest per-pack cost due to bulk shipment. Affects operating profit per distributor pack."
                     />
                   </div>
                   {state.shippingPerPackD === 0 ? (
@@ -180,32 +199,54 @@ export function ShippingEmployeesTab({
 
               {/* Master toggle + model */}
               <div className="flex items-center gap-4 mt-4 pt-3 border-t flex-wrap">
-                <Label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <Checkbox
-                    checked={state.includeShip}
-                    onCheckedChange={(v) => updateState({ includeShip: !!v })}
-                    className="data-[state=checked]:bg-green-600"
-                    aria-label="Include shipping in COGS"
+                <div className="flex items-center gap-2">
+                  <Label className="flex items-center gap-2 text-sm cursor-pointer">
+                    <Checkbox
+                      checked={state.includeShip}
+                      onCheckedChange={(v) => updateState({ includeShip: !!v })}
+                      className="data-[state=checked]:bg-green-600"
+                      aria-label="Include shipping in COGS"
+                    />
+                    <span className={state.includeShip ? "text-green-700 font-medium" : "text-red-600 font-medium"}>
+                      {state.includeShip ? "Shipping in COGS" : "Shipping not in COGS"}
+                    </span>
+                  </Label>
+                  <FieldHelp
+                    label="Include Shipping"
+                    meaning="Toggle whether carrier shipping costs are included in Cost of Goods Sold calculations."
+                    formula={`includeShip = ${state.includeShip}`}
+                    context="When ON: shipping reduces gross profit and operating profit. When OFF: shipping is excluded from COGS — useful for analyzing product margins independently of logistics."
                   />
-                  <span className={state.includeShip ? "text-green-700 font-medium" : "text-red-600 font-medium"}>
-                    {state.includeShip ? "Shipping in COGS" : "Shipping not in COGS"}
-                  </span>
-                </Label>
+                </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] text-muted-foreground">MODEL:</span>
-                  <p className={`text-sm font-bold ${state.includeShip ? "text-amber-700" : "text-muted-foreground"}`}>
-                    {state.includeShip ? (state.useShippingRateTable ? "Retail Weight Table + W/D Flat" : "Flat Rate Per Channel") : "—"}
-                  </p>
+                  <FormulaTooltip
+                    label="Shipping Model"
+                    formula={state.includeShip ? (state.useShippingRateTable ? "Retail: weight-based lookup\nWholesale/Distributor: flat rate" : "All channels: flat rate per pack") : "Shipping excluded from COGS"}
+                    meaning="Current shipping cost calculation method."
+                    context={state.useShippingRateTable ? "Retail shipping is looked up from the weight-based rate table. Wholesale and distributor still use flat rates." : "Every channel uses its flat rate per pack."}
+                  >
+                    <p className={`text-sm font-bold cursor-help ${state.includeShip ? "text-amber-700" : "text-muted-foreground"}`}>
+                      {state.includeShip ? (state.useShippingRateTable ? "Retail Weight Table + W/D Flat" : "Flat Rate Per Channel") : "—"}
+                    </p>
+                  </FormulaTooltip>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => updateState({ useShippingRateTable: !state.useShippingRateTable })}
-                  className="text-xs"
-                  disabled={!state.includeShip}
-                >
-                  {state.useShippingRateTable ? "Use Flat Rate" : "Use Rate Table"}
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => updateState({ useShippingRateTable: !state.useShippingRateTable })}
+                    className="text-xs"
+                    disabled={!state.includeShip}
+                  >
+                    {state.useShippingRateTable ? "Use Flat Rate" : "Use Rate Table"}
+                  </Button>
+                  <FieldHelp
+                    label="Rate Table Toggle"
+                    meaning="Switch between flat-rate shipping and weight-based rate table for the retail channel."
+                    context="Rate table uses total pack weight (ingredients + packaging) to look up cost from predefined brackets. More accurate for variable-weight products."
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -214,7 +255,14 @@ export function ShippingEmployeesTab({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Card className="border-l-4 border-l-cyan-500 shadow-md bg-gradient-to-br from-white to-cyan-50/40">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-cyan-700">{shippingEmployees.length}</p>
+                <FormulaTooltip
+                  label="Team Members"
+                  formula={`shippingEmployees.length = ${shippingEmployees.length}`}
+                  meaning="Number of in-house shipping/logistics employees."
+                  context="Each has a base salary and optional per-pack production bonus. Personnel costs are separate from carrier shipping and material costs."
+                >
+                  <p className="text-2xl font-bold text-cyan-700 cursor-help">{shippingEmployees.length}</p>
+                </FormulaTooltip>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   Team Members
                   <InfoTooltip text="Number of in-house shipping/logistics employees. Each has a base salary and optional per-pack production bonus. These are personnel costs separate from carrier shipping costs and material costs." label="Shipping Team" />
@@ -223,7 +271,14 @@ export function ShippingEmployeesTab({
             </Card>
             <Card className="border-l-4 border-l-sky-500 shadow-md bg-gradient-to-br from-white to-sky-50/40">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-sky-700">{money(totalSalary)}</p>
+                <FormulaTooltip
+                  label="Base Salaries"
+                  formula={`Σ(Employee Monthly Cost) = ${money(totalSalary)}\nHourly: rate × hrs/week × 52 / 12\nSalary: fixed amount`}
+                  meaning="Sum of all shipping employee base salaries per month."
+                  context="Fixed costs paid regardless of how many packs ship. Contrast with per-pack bonuses which are variable."
+                >
+                  <p className="text-2xl font-bold text-sky-700 cursor-help">{money(totalSalary)}</p>
+                </FormulaTooltip>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   Base Salaries/mo
                   <InfoTooltip text="Sum of all shipping employee base salaries per month. These are fixed costs paid regardless of how many packs ship. Contrast with per-pack bonuses which are variable costs tied to shipment volume." label="Base Salaries" />
@@ -232,7 +287,14 @@ export function ShippingEmployeesTab({
             </Card>
             <Card className="border-l-4 border-l-teal-500 shadow-md bg-gradient-to-br from-white to-teal-50/40">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-teal-700">{money(totalPerItem)}</p>
+                <FormulaTooltip
+                  label="Per-Pack Bonus"
+                  formula={`Σ(Bonus where enabled) = ${money(totalPerItem)}\nPer employee: $bonus/pack`}
+                  meaning="Total per-pack bonus across all employees with bonus enabled."
+                  context="Variable cost — scales with every pack shipped through any channel. Example: 3 employees × $0.25/pack = $0.75/pack total."
+                >
+                  <p className="text-2xl font-bold text-teal-700 cursor-help">{money(totalPerItem)}</p>
+                </FormulaTooltip>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   Per-Pack Bonus
                   <InfoTooltip text="Total per-pack bonus across all employees who have the bonus enabled. This is a variable cost — the more packs shipped, the higher this cost. Example: 3 employees x $0.25/pack = $0.75/pack total bonus. Paid on every pack shipped through any channel." label="Per-Pack Bonus" />
@@ -241,7 +303,14 @@ export function ShippingEmployeesTab({
             </Card>
             <Card className="border-l-4 border-l-violet-500 shadow-md bg-gradient-to-br from-white to-violet-50/40">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-violet-700">{money(totalMaterials)}</p>
+                <FormulaTooltip
+                  label="Materials per Pack"
+                  formula={`Σ(Material CostPerPack) = ${money(totalMaterials)}\nAcross ${shippingMaterials.length} materials`}
+                  meaning="Sum of all shipping material costs per pack."
+                  context="Variable costs scaling with shipment volume. Total monthly materials = this value × total monthly packs. Independent of shippingEmployeesEnabled toggle."
+                >
+                  <p className="text-2xl font-bold text-violet-700 cursor-help">{money(totalMaterials)}</p>
+                </FormulaTooltip>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   Materials/pack
                   <InfoTooltip text="Sum of all shipping material costs per pack (boxes, tape, labels, bubble wrap, etc.). These are variable costs that scale with shipment volume. Total materials = cost per pack x total monthly packs across all channels." label="Shipping Materials Cost" />
@@ -304,14 +373,17 @@ export function ShippingEmployeesTab({
                 <Card key={mat.id}>
                   <CardContent className="p-3 space-y-2">
                     <div className="flex items-center gap-2">
-                      <Input
-                        id={`mat-name-${mat.id}`}
-                        value={mat.name}
-                        onChange={(e) => updateShippingMaterial(mat.id, { name: e.target.value })}
-                        placeholder="Material name"
-                        className="h-8 flex-1"
-                        aria-label={`Shipping material name for ${mat.name || 'new material'}`}
-                      />
+                      <div className="flex items-center flex-1">
+                        <Input
+                          id={`mat-name-${mat.id}`}
+                          value={mat.name}
+                          onChange={(e) => updateShippingMaterial(mat.id, { name: e.target.value })}
+                          placeholder="Material name"
+                          className="h-8 flex-1"
+                          aria-label={`Shipping material name for ${mat.name || 'new material'}`}
+                        />
+                        <FieldHelp label="Material Name" meaning="Descriptive name for this shipping supply (e.g., Corrugated Box, Packing Tape, Shipping Label). For reference only." />
+                      </div>
                       <Button size="sm" variant="ghost" className="text-destructive h-8 w-8 p-0" onClick={() => removeShippingMaterial(mat.id)}
                         aria-label={`Remove shipping material ${mat.name || mat.id}`}>
                         <Trash2 className="h-4 w-4" />
@@ -319,17 +391,25 @@ export function ShippingEmployeesTab({
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">$</span>
-                      <Input
-                        id={`mat-cost-${mat.id}`}
-                        type="number"
-                        step="0.01"
-                        inputMode="decimal"
-                        value={mat.costPerPack}
-                        onChange={(e) => updateShippingMaterial(mat.id, { costPerPack: Math.max(0, Number(e.target.value)) })}
-                        placeholder="0.00"
-                        className="h-8 flex-1"
-                        aria-label={`Cost per pack for shipping material ${mat.name || 'new material'}`}
-                      />
+                      <div className="flex items-center flex-1">
+                        <Input
+                          id={`mat-cost-${mat.id}`}
+                          type="number"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={mat.costPerPack}
+                          onChange={(e) => updateShippingMaterial(mat.id, { costPerPack: Math.max(0, Number(e.target.value)) })}
+                          placeholder="0.00"
+                          className="h-8 flex-1"
+                          aria-label={`Cost per pack for shipping material ${mat.name || 'new material'}`}
+                        />
+                        <FieldHelp
+                          label="Cost per Pack"
+                          meaning="Variable cost in dollars for this material per pack shipped."
+                          formula={`Monthly = $${mat.costPerPack} × TotalMonthlyPacks`}
+                          context="Scales linearly with shipment volume. Sum of all material costs contributes to total per-pack logistics cost."
+                        />
+                      </div>
                       <span className="text-xs text-muted-foreground">/pack</span>
                     </div>
                   </CardContent>
@@ -429,13 +509,19 @@ export function ShippingEmployeesTab({
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div className="relative">
                       <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">NAME</span>
-                      <Input id={`emp-name-${emp.id}`} value={emp.name} onChange={(e) => updateShippingEmployee(emp.id, { name: e.target.value })} className="pt-5" placeholder="Employee Name" title="Employee's full name"
-                        aria-label={`Employee name for ${emp.name || 'new employee'}`} />
+                      <div className="flex items-center">
+                        <Input id={`emp-name-${emp.id}`} value={emp.name} onChange={(e) => updateShippingEmployee(emp.id, { name: e.target.value })} className="pt-5 flex-1" placeholder="Employee Name" title="Employee's full name"
+                          aria-label={`Employee name for ${emp.name || 'new employee'}`} />
+                        <FieldHelp label="Employee Name" meaning="Display name for this shipping/logistics team member. Used in reports and CSV exports." />
+                      </div>
                     </div>
                     <div className="relative">
                       <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">ROLE / TITLE</span>
-                      <Input id={`emp-title-${emp.id}`} value={emp.title} onChange={(e) => updateShippingEmployee(emp.id, { title: e.target.value })} className="pt-5" placeholder="e.g. Warehouse Lead" title="Job role: Warehouse Lead, Packer, Fulfillment Coordinator, Shipping Manager, etc."
-                        aria-label={`Employee title for ${emp.name || 'new employee'}`} />
+                      <div className="flex items-center">
+                        <Input id={`emp-title-${emp.id}`} value={emp.title} onChange={(e) => updateShippingEmployee(emp.id, { title: e.target.value })} className="pt-5 flex-1" placeholder="e.g. Warehouse Lead" title="Job role: Warehouse Lead, Packer, Fulfillment Coordinator, Shipping Manager, etc."
+                          aria-label={`Employee title for ${emp.name || 'new employee'}`} />
+                        <FieldHelp label="Role / Title" meaning="Job description for this employee. Does not affect calculations — for organizational reference only." />
+                      </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <Label className="flex items-center gap-2 text-xs cursor-pointer">
@@ -444,13 +530,27 @@ export function ShippingEmployeesTab({
                           {emp.isHourly ? "Hourly" : "Salary"}
                         </span>
                       </Label>
-                      <InfoTooltip text="Toggle between monthly salary (fixed amount per month) and hourly rate (computed from hours per week). Use hourly for part-time warehouse staff, seasonal packers, or temporary fulfillment help." label="Salary vs Hourly" />
+                      <FieldHelp
+                        label="Salary vs Hourly"
+                        meaning="Toggle between fixed monthly salary and hourly rate computation."
+                        formula={`Hourly → Monthly = rate × hrs/week × 52 / 12\nSalary → Monthly = fixed amount`}
+                        context="Use hourly for part-time warehouse staff, seasonal packers, or temporary fulfillment help. Use salary for full-time roles."
+                      />
                     </div>
                     <div className="flex items-end gap-2">
                       <div className="flex-1 text-xs text-muted-foreground pb-2">
-                        <span className="text-cyan-700 font-medium">{money(computedMonthly)}/mo</span>
+                        <FormulaTooltip
+                          label="Computed Monthly Cost"
+                          formula={emp.isHourly
+                            ? `${emp.hourlyRate} × ${emp.hoursPerWeek} hrs/week × 52 / 12 = ${money(computedMonthly)}/mo`
+                            : `Fixed salary = ${money(emp.salary)}/mo`
+                          }
+                          meaning={emp.isHourly ? "Hourly rate converted to equivalent monthly cost." : "Fixed monthly base salary."}
+                          context={`Annual equivalent: ${money(computedMonthly * 12)}`}
+                        >
+                          <span className="text-cyan-700 font-medium cursor-help">{money(computedMonthly)}/mo</span>
+                        </FormulaTooltip>
                         {emp.isHourly && <span className="text-[10px] ml-1">(computed)</span>}
-                        <InfoTooltip text={`${emp.isHourly ? `Hourly rate x ${emp.hoursPerWeek} hrs/week x 52 weeks / 12 months = ${money(computedMonthly)}/mo` : `Fixed monthly salary = ${money(emp.salary)}/mo`}. Annual: ${money(computedMonthly * 12)}`} label="Monthly Cost" />
                       </div>
                       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeShippingEmployee(emp.id)}
                         aria-label={`Remove employee ${emp.name || emp.id}`}>
@@ -464,10 +564,16 @@ export function ShippingEmployeesTab({
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">BASE SALARY/MO</span>
-                        <div className="relative">
+                        <div className="relative flex items-center">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
-                          <Input id={`emp-salary-${emp.id}`} type="number" step="100" inputMode="decimal" value={emp.salary} onChange={(e) => updateShippingEmployee(emp.id, { salary: Math.max(0, Number(e.target.value)) })} className="pl-5 pt-5" placeholder="0" title="Fixed monthly base salary before taxes. Paid regardless of shipment volume."
+                          <Input id={`emp-salary-${emp.id}`} type="number" step="100" inputMode="decimal" value={emp.salary} onChange={(e) => updateShippingEmployee(emp.id, { salary: Math.max(0, Number(e.target.value)) })} className="pl-5 pt-5 flex-1" placeholder="0" title="Fixed monthly base salary before taxes. Paid regardless of shipment volume."
                             aria-label={`Base monthly salary for ${emp.name || 'new employee'}`} />
+                          <FieldHelp
+                            label="Base Salary"
+                            meaning="Fixed monthly salary in dollars. Paid every month regardless of shipment volume."
+                            formula={`Monthly = $${money(emp.salary)}\nAnnual = $${money(emp.salary)} × 12 = ${money(emp.salary * 12)}`}
+                            context="Fixed overhead cost. Affects cash flow and operating profit calculations."
+                          />
                         </div>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground pt-5">
@@ -478,16 +584,30 @@ export function ShippingEmployeesTab({
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">HOURLY RATE</span>
-                        <div className="relative">
+                        <div className="relative flex items-center">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
-                          <Input id={`emp-hourly-${emp.id}`} type="number" step="0.50" inputMode="decimal" value={emp.hourlyRate} onChange={(e) => updateShippingEmployee(emp.id, { hourlyRate: Math.max(0, Number(e.target.value)) })} className="pl-5 pt-5" placeholder="0.00" title="Hourly wage rate before taxes"
+                          <Input id={`emp-hourly-${emp.id}`} type="number" step="0.50" inputMode="decimal" value={emp.hourlyRate} onChange={(e) => updateShippingEmployee(emp.id, { hourlyRate: Math.max(0, Number(e.target.value)) })} className="pl-5 pt-5 flex-1" placeholder="0.00" title="Hourly wage rate before taxes"
                             aria-label={`Hourly rate for ${emp.name || 'new employee'}`} />
+                          <FieldHelp
+                            label="Hourly Rate"
+                            meaning="Dollar amount paid per hour worked."
+                            formula={`Monthly = $${emp.hourlyRate} × ${emp.hoursPerWeek} hrs × 52 / 12 = ${money(computedMonthly)}`}
+                            context="Used to compute equivalent monthly cost for cash flow. Combined with hours/week to determine total labor cost."
+                          />
                         </div>
                       </div>
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">HOURS/WEEK</span>
-                        <Input id={`emp-hours-${emp.id}`} type="number" step="1" inputMode="decimal" value={emp.hoursPerWeek} onChange={(e) => updateShippingEmployee(emp.id, { hoursPerWeek: Math.max(0, Number(e.target.value)) })} className="pt-5" placeholder="40" title="Average hours worked per week"
-                          aria-label={`Hours per week for ${emp.name || 'new employee'}`} />
+                        <div className="flex items-center">
+                          <Input id={`emp-hours-${emp.id}`} type="number" step="1" inputMode="decimal" value={emp.hoursPerWeek} onChange={(e) => updateShippingEmployee(emp.id, { hoursPerWeek: Math.max(0, Number(e.target.value)) })} className="pt-5 flex-1" placeholder="40" title="Average hours worked per week"
+                            aria-label={`Hours per week for ${emp.name || 'new employee'}`} />
+                          <FieldHelp
+                            label="Hours per Week"
+                            meaning="Average weekly hours this employee works."
+                            formula={`Monthly = rate × ${emp.hoursPerWeek} hrs × 52 weeks / 12 months`}
+                            context="Standard full-time = 40 hrs/week. Part-time = 20-30. Used with hourly rate to compute monthly equivalent."
+                          />
+                        </div>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground pt-5">
                         Computed: <span className="font-medium text-cyan-700">{money(computedMonthly)}/mo</span>
@@ -514,19 +634,26 @@ export function ShippingEmployeesTab({
                     {emp.perItemBonusEnabled && (
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-muted-foreground">$</span>
-                        <Input
-                          id={`emp-bonus-${emp.id}`}
-                          type="number"
-                          step="0.01"
-                          inputMode="decimal"
-                          value={emp.perItemBonus}
-                          onChange={(e) => updateShippingEmployee(emp.id, { perItemBonus: Math.max(0, Number(e.target.value)) })}
-                          className="w-24 h-8"
-                          placeholder="0.00"
-                          aria-label={`Per pack production bonus for ${emp.name || 'new employee'}`}
-                        />
+                        <div className="flex items-center">
+                          <Input
+                            id={`emp-bonus-${emp.id}`}
+                            type="number"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={emp.perItemBonus}
+                            onChange={(e) => updateShippingEmployee(emp.id, { perItemBonus: Math.max(0, Number(e.target.value)) })}
+                            className="w-24 h-8 flex-1"
+                            placeholder="0.00"
+                            aria-label={`Per pack production bonus for ${emp.name || 'new employee'}`}
+                          />
+                          <FieldHelp
+                            label="Per-Pack Bonus"
+                            meaning="Variable bonus paid per pack shipped through any channel."
+                            formula={`Monthly = $${emp.perItemBonus} × TotalMonthlyPacks\nTotal Bonus Pool = Σ(All enabled bonuses) = ${money(totalPerItem)}`}
+                            context="Paid on every pack shipped. Scales with volume. Separate from fixed base salary. Affects per-pack operating cost."
+                          />
+                        </div>
                         <span className="text-xs text-muted-foreground">per pack</span>
-                        <InfoTooltip text="This is a variable bonus paid per pack shipped. If a pack ships through any channel, this employee earns the bonus. This is separate from their fixed base salary." label="Per-Item Bonus" />
                       </div>
                     )}
                   </div>
@@ -549,9 +676,16 @@ export function ShippingEmployeesTab({
                       Carrier
                       <InfoTooltip text="Per-pack carrier cost from the Channels tab (Retail $/pack, Wholesale $/pack, Distributor $/pack). This is what you pay UPS/FedEx/freight per pack. If shipping is excluded from COGS, this shows $0 with a strikethrough." label="Carrier Cost" />
                     </p>
-                    <p className={`text-lg font-bold ${state.includeShip ? "text-amber-700" : "text-muted-foreground line-through"}`}>
-                      {state.includeShip ? money(state.shippingPerPack) : "$0"}/p
-                    </p>
+                    <FormulaTooltip
+                      label="Carrier Cost"
+                      formula={state.includeShip ? `Retail: $${state.shippingPerPack}\nWholesale: $${state.shippingPerPackW}\nDistributor: $${state.shippingPerPackD}` : "Shipping excluded from COGS"}
+                      meaning="Per-pack carrier cost by channel."
+                      context={state.includeShip ? "Affects operating profit per pack for each channel." : "Not included in COGS — carrier costs are ignored in margin calculations."}
+                    >
+                      <p className={`text-lg font-bold cursor-help ${state.includeShip ? "text-amber-700" : "text-muted-foreground line-through"}`}>
+                        {state.includeShip ? money(state.shippingPerPack) : "$0"}/p
+                      </p>
+                    </FormulaTooltip>
                     {!state.includeShip && <p className="text-[10px] text-red-500">Excluded from COGS</p>}
                   </div>
                   <div>
@@ -559,30 +693,58 @@ export function ShippingEmployeesTab({
                       Materials
                       <InfoTooltip text="Variable cost per pack for shipping materials: boxes, tape, labels, bubble wrap, packing peanuts, etc. Sum of all material costs below. Scales directly with shipment volume — the more you ship, the higher this cost." label="Materials Cost" />
                     </p>
-                    <p className="text-lg font-bold text-violet-700">{money(totalMaterials)}/p</p>
+                    <FormulaTooltip
+                      label="Materials Cost"
+                      formula={`Σ(Material CostPerPack) = ${money(totalMaterials)}\nAcross ${shippingMaterials.length} materials`}
+                      meaning="Total variable material cost per pack shipped."
+                      context="Scales linearly with volume. Independent of shippingEmployeesEnabled toggle."
+                    >
+                      <p className="text-lg font-bold text-violet-700 cursor-help">{money(totalMaterials)}/p</p>
+                    </FormulaTooltip>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                       Personnel (fixed)
                       <InfoTooltip text="Fixed monthly cost of all shipping employee base salaries. Paid every month regardless of how many packs ship. This is a labor overhead cost separate from carrier and material costs." label="Fixed Personnel" />
                     </p>
-                    <p className="text-lg font-bold text-sky-700">{money(totalSalary)}/mo</p>
+                    <FormulaTooltip
+                      label="Fixed Personnel"
+                      formula={`Σ(Base Salaries) = ${money(totalSalary)}\nHourly: rate × hrs/week × 52 / 12\nSalary: fixed amount`}
+                      meaning="Total fixed monthly labor cost for shipping staff."
+                      context="Paid regardless of shipment volume. Affects cash flow and operating profit as overhead."
+                    >
+                      <p className="text-lg font-bold text-sky-700 cursor-help">{money(totalSalary)}/mo</p>
+                    </FormulaTooltip>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                       Personnel (var)
                       <InfoTooltip text="Variable per-pack bonus paid to shipping employees who have the bonus enabled. Paid on every pack shipped through any channel. Example: 2 employees x $0.30/pack bonus = $0.60/pack total variable labor cost." label="Variable Personnel" />
                     </p>
-                    <p className="text-lg font-bold text-teal-700">{money(totalPerItem)}/p</p>
+                    <FormulaTooltip
+                      label="Variable Personnel"
+                      formula={`Σ(Enabled Per-Pack Bonuses) = ${money(totalPerItem)}`}
+                      meaning="Total variable labor cost per pack from production bonuses."
+                      context="Scales with shipment volume. Paid on every pack through any channel."
+                    >
+                      <p className="text-lg font-bold text-teal-700 cursor-help">{money(totalPerItem)}/p</p>
+                    </FormulaTooltip>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                       Total / pack
                       <InfoTooltip text="Combined per-pack shipping cost = Carrier (if in COGS) + Materials + Per-Pack Bonus. This is the total logistics cost for each pack that leaves your warehouse. Does NOT include the fixed monthly salaries which are overhead." label="Total Per-Pack Cost" />
                     </p>
-                    <p className="text-lg font-bold text-cyan-700">
-                      {money((state.includeShip ? state.shippingPerPack : 0) + totalMaterials + totalPerItem)}/p
-                    </p>
+                    <FormulaTooltip
+                      label="Total Per-Pack Cost"
+                      formula={`Carrier + Materials + Bonus = ${state.includeShip ? money(state.shippingPerPack) : "$0"} + ${money(totalMaterials)} + ${money(totalPerItem)} = ${money((state.includeShip ? state.shippingPerPack : 0) + totalMaterials + totalPerItem)}`}
+                      meaning="Combined variable logistics cost per pack."
+                      context="Does not include fixed monthly salaries. Represents the marginal cost to ship one additional pack."
+                    >
+                      <p className="text-lg font-bold text-cyan-700 cursor-help">
+                        {money((state.includeShip ? state.shippingPerPack : 0) + totalMaterials + totalPerItem)}/p
+                      </p>
+                    </FormulaTooltip>
                   </div>
                 </div>
               </CardContent>

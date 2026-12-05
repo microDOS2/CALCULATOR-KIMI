@@ -4,7 +4,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip } from "@/components/FormulaTooltip";
 import { Users, Percent, MousePointer, TrendingUp, DollarSign, ShoppingCart, Clock, Wallet, BarChart3 } from "lucide-react";
 import type { CalculatorState, CalculationResult, AffiliateTier, AffiliateState } from "@/types/calculator";
 import { money3 } from "@/lib/calculator";
@@ -19,6 +20,7 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
   const af = state.affiliate;
   const tier = af.tiers.find((t) => t.id === af.activeTierId) || af.tiers[0];
   const afResult = result.affiliate;
+  const { shipPerPack, cogsPerPack } = result;
 
   const updateTier = (tierId: string, patch: Partial<AffiliateTier>) => {
     const updated = af.tiers.map((t) => (t.id === tierId ? { ...t, ...patch } : t));
@@ -69,7 +71,10 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
         <>
           {/* Tier Selector */}
           <div className="flex items-center gap-2">
-            <Label className="text-sm font-medium">Commission Tier:</Label>
+            <Label className="text-sm font-medium flex items-center gap-1">
+              Commission Tier:
+              <FieldHelp label="Commission Tier" meaning="Select which commission tier configuration is active for projections." context="Functional selector. Each tier can have different rates and bases." />
+            </Label>
             <Select
               value={af.activeTierId || (af.tiers[0]?.id ?? "")}
               onValueChange={(v) => updateState({ affiliate: { ...af, activeTierId: v } })}
@@ -100,7 +105,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                 <div className="space-y-1">
                   <Label className="text-xs flex items-center gap-1">
                     Commission Type
-                    <InfoTooltip text="Percentage = % of the sale amount (e.g., 20% of $57.50 = $11.50). Flat per pack = fixed dollar amount per unit sold. Flat per order = fixed dollar amount per transaction regardless of quantity." label="Commission Type" />
+                    <FieldHelp
+                      label="Commission Type"
+                      meaning="How the affiliate commission is calculated per sale."
+                      formula="percentage = commissionBasis * (initialRate / 100)\nflat_per_pack = initialRate per pack\nflat_per_order = initialRate / avgOrderPacks per pack"
+                      context="Per-transaction scope. Determines how initialCommission is computed."
+                    />
                   </Label>
                   <Select
                     value={tier?.initialType || "percentage"}
@@ -119,7 +129,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                 <div className="space-y-1">
                   <Label className="text-xs flex items-center gap-1">
                     {tier?.initialType === "percentage" ? "Rate (%)" : "Amount ($)"}
-                    <InfoTooltip text={tier?.initialType === "percentage" ? "Percentage of the commission basis paid to the affiliate for each initial sale." : "Fixed dollar amount paid per pack or per order."} label="Commission Rate" />
+                    <FieldHelp
+                      label="Commission Rate/Amount"
+                      meaning={tier?.initialType === "percentage" ? "Percentage of the commission basis paid per initial sale." : tier?.initialType === "flat_per_pack" ? "Fixed dollar amount paid per pack sold." : "Fixed dollar amount paid per order, spread across packs."}
+                      formula={tier?.initialType === "percentage" ? "afCommissionPerPack = commissionBasis * (initialRate / 100)" : tier?.initialType === "flat_per_pack" ? "afCommissionPerPack = initialRate" : "afCommissionPerPack = initialRate / avgOrderPacks"}
+                      context="Per-transaction scope. Rate is applied to the selected basis for each pack."
+                    />
                   </Label>
                   <Input
                     type="number"
@@ -132,7 +147,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                 <div className="space-y-1">
                   <Label className="text-xs flex items-center gap-1">
                     Basis
-                    <InfoTooltip text="What the commission is calculated on. Product only = retail price excluding shipping and tax. Product + shipping = includes shipping cost. Total = includes everything (price + shipping + tax)." label="Commission Basis" />
+                    <FieldHelp
+                      label="Commission Basis"
+                      meaning="What portion of the transaction the commission is calculated on."
+                      formula="product_only = avgPriceR\nproduct_plus_shipping = avgPriceR + shipPerPackR\ntotal = avgPriceR + shipPerPackR + retailTaxAmount"
+                      context="Per-transaction scope. Determines the denominator for percentage calculations."
+                    />
                   </Label>
                   <Select
                     value={tier?.initialBasis || "product_only"}
@@ -156,7 +176,11 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   <Label className="text-xs flex items-center gap-1">
                     <MousePointer className="h-3 w-3 text-indigo-400" />
                     Attribution Model
-                    <InfoTooltip text="First Click = the affiliate who first referred the customer gets credit for all sales (good for content creators). Last Click = the affiliate whose link was clicked most recently before purchase gets credit (good for deal sites). First Click typically results in lower total commission costs but may discourage 'closer' affiliates." label="Attribution Model" />
+                    <FieldHelp
+                      label="Attribution Model"
+                      meaning="Which affiliate gets credit when multiple affiliates touch the customer journey."
+                      context="Functional setting. Affects commission allocation logic between competing affiliates. First Click favors content creators; Last Click favors deal sites."
+                    />
                   </Label>
                   <Select
                     value={af.attributionModel}
@@ -175,7 +199,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   <Label className="text-xs flex items-center gap-1">
                     <Clock className="h-3 w-3 text-indigo-400" />
                     Cookie Duration (days)
-                    <InfoTooltip text="How many days the affiliate tracking cookie stays active. If the customer purchases within this window, the affiliate gets credit. Longer cookies favor content creators (bloggers, YouTubers). Shorter cookies favor deal sites. Default 60 days per AffiliateWP standard." label="Cookie Duration" />
+                    <FieldHelp
+                      label="Cookie Duration"
+                      meaning="How many days the affiliate tracking cookie remains active after a click."
+                      formula="Direct input. Affects attribution window."
+                      context="Functional setting. Longer cookies favor content creators. Default 60 days per AffiliateWP standard."
+                    />
                   </Label>
                   <Input
                     type="number"
@@ -204,7 +233,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   <Label className="text-xs flex items-center gap-1">
                     <Users className="h-3 w-3 text-indigo-400" />
                     Monthly New Referrals
-                    <InfoTooltip text="How many new customers you expect affiliates to refer each month. This is the top of your affiliate funnel. Combined with click-to-purchase rate and average order size, it drives your affiliate revenue projection." label="Monthly Referrals" />
+                    <FieldHelp
+                      label="Monthly New Referrals"
+                      meaning="Number of new customers affiliates are expected to refer each month."
+                      formula="afPacks = monthlyNewReferrals * avgOrderPacks"
+                      context="Monthly scope. Top of affiliate funnel. Drives grossRevenue and commission projections."
+                    />
                   </Label>
                   <Input
                     type="number"
@@ -217,7 +251,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   <Label className="text-xs flex items-center gap-1">
                     <ShoppingCart className="h-3 w-3 text-indigo-400" />
                     Avg Order (packs)
-                    <InfoTooltip text="Average number of packs per affiliate-referred order. Higher values mean more revenue per referral but also higher commission payouts (if using percentage-based commission)." label="Average Order Size" />
+                    <FieldHelp
+                      label="Average Order Size"
+                      meaning="Average number of packs per affiliate-referred order."
+                      formula="afPacks = monthlyNewReferrals * avgOrderPacks\nafGrossRevenue = avgPriceR * afPacks"
+                      context="Monthly scope. Higher values increase revenue but may also increase commission payouts."
+                    />
                   </Label>
                   <Input
                     type="number"
@@ -231,7 +270,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   <Label className="text-xs flex items-center gap-1">
                     <Percent className="h-3 w-3 text-indigo-400" />
                     Click-to-Purchase Rate (%)
-                    <InfoTooltip text="Percentage of affiliate link clicks that result in a purchase within the cookie window. Industry average for supplements is 3-8%. Higher rates mean more efficient affiliate marketing but may require higher-quality traffic." label="Click-to-Purchase Rate" />
+                    <FieldHelp
+                      label="Click-to-Purchase Rate"
+                      meaning="Percentage of affiliate link clicks that result in a purchase within the cookie window."
+                      formula="Direct input. Industry avg 3-8% for supplements."
+                      context="Functional assumption. Used for funnel modeling but not in current commission calculation."
+                    />
                   </Label>
                   <Input
                     type="number"
@@ -249,7 +293,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   <Label className="text-xs flex items-center gap-1">
                     <Wallet className="h-3 w-3 text-indigo-400" />
                     Payout Day of Month
-                    <InfoTooltip text="Day of the month when affiliate commissions are paid out. Default is the 15th. Commissions are accumulated throughout the month and paid on this date of the following month." label="Payout Day" />
+                    <FieldHelp
+                      label="Payout Day"
+                      meaning="Day of the month when affiliate commissions are paid out."
+                      formula="Direct input. Default 15th."
+                      context="Functional setting. Affects cash flow timing in the Cash Flow tab."
+                    />
                   </Label>
                   <Input
                     type="number"
@@ -264,7 +313,12 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
                   <Label className="text-xs flex items-center gap-1">
                     <DollarSign className="h-3 w-3 text-indigo-400" />
                     Min Payout Threshold ($)
-                    <InfoTooltip text="Minimum accumulated commission amount before an affiliate receives a payout. If their balance is below this threshold, it rolls forward to the next payout period. This reduces transaction fees and administrative overhead." label="Min Payout Threshold" />
+                    <FieldHelp
+                      label="Min Payout Threshold"
+                      meaning="Minimum accumulated commission before an affiliate receives payout."
+                      formula="Direct input. Balances below threshold roll forward."
+                      context="Functional setting. Reduces transaction fees and administrative overhead."
+                    />
                   </Label>
                   <Input
                     type="number"
@@ -287,26 +341,54 @@ export function AffiliatesTab({ state, result, updateState }: AffiliatesTabProps
             </CardHeader>
             <CardContent className="pt-0">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                <div className="p-3 rounded-lg bg-white/80">
-                  <p className="text-xs text-muted-foreground">Gross Revenue</p>
-                  <p className="text-xl font-bold text-indigo-700">{money3(afResult.grossRevenue)}</p>
-                  <p className="text-[10px] text-muted-foreground">{afResult.monthlyReferrals} referrals × {afResult.monthlyPacks} packs</p>
-                </div>
-                <div className="p-3 rounded-lg bg-white/80">
-                  <p className="text-xs text-muted-foreground">Commission Cost</p>
-                  <p className="text-xl font-bold text-red-600">{money3(afResult.initialCommission)}</p>
-                  <p className="text-[10px] text-muted-foreground">{afResult.commissionAsPercentOfRevenue.toFixed(1)}% of revenue</p>
-                </div>
-                <div className="p-3 rounded-lg bg-white/80">
-                  <p className="text-xs text-muted-foreground">Net Profit</p>
-                  <p className="text-xl font-bold text-green-600">{money3(afResult.netProfit)}</p>
-                  <p className="text-[10px] text-muted-foreground">After COGS + commission</p>
-                </div>
-                <div className="p-3 rounded-lg bg-white/80">
-                  <p className="text-xs text-muted-foreground">Commission/Pack</p>
-                  <p className="text-xl font-bold text-amber-600">{money3(afResult.monthlyPacks > 0 ? afResult.initialCommission / afResult.monthlyPacks : 0)}</p>
-                  <p className="text-[10px] text-muted-foreground">Per pack sold</p>
-                </div>
+                <FormulaTooltip
+                  label="Affiliate Gross Revenue"
+                  meaning="Total monthly revenue from affiliate-referred sales at retail price."
+                  formula={`avgPriceR * afPacks\n${money3(result.avgPriceR)} * ${afResult.monthlyPacks} = ${money3(afResult.grossRevenue)}`}
+                  context="Monthly scope. afPacks = monthlyNewReferrals * avgOrderPacks. Sold at blended retail price."
+                >
+                  <div className="p-3 rounded-lg bg-white/80 cursor-help">
+                    <p className="text-xs text-muted-foreground">Gross Revenue</p>
+                    <p className="text-xl font-bold text-indigo-700">{money3(afResult.grossRevenue)}</p>
+                    <p className="text-[10px] text-muted-foreground">{afResult.monthlyReferrals} referrals x {afResult.monthlyPacks} packs</p>
+                  </div>
+                </FormulaTooltip>
+                <FormulaTooltip
+                  label="Affiliate Commission Cost"
+                  meaning="Total monthly commission paid to affiliates for initial sales."
+                  formula={`afCommissionPerPack * afPacks\n= ${money3(afResult.initialCommission)}`}
+                  context="Monthly scope. afCommissionPerPack depends on type (percentage/flat), basis (product/shipping/tax), and rate."
+                >
+                  <div className="p-3 rounded-lg bg-white/80 cursor-help">
+                    <p className="text-xs text-muted-foreground">Commission Cost</p>
+                    <p className="text-xl font-bold text-red-600">{money3(afResult.initialCommission)}</p>
+                    <p className="text-[10px] text-muted-foreground">{afResult.commissionAsPercentOfRevenue.toFixed(1)}% of revenue</p>
+                  </div>
+                </FormulaTooltip>
+                <FormulaTooltip
+                  label="Affiliate Net Profit"
+                  meaning="Profit remaining after deducting COGS, shipping, and affiliate commission."
+                  formula={`grossRevenue - (cogsPerPack * afPacks) - (shipPerPackR * afPacks) - initialCommission\n= ${money3(afResult.grossRevenue)} - ${money3(cogsPerPack * afResult.monthlyPacks)} - ${money3(shipPerPack * afResult.monthlyPacks)} - ${money3(afResult.initialCommission)} = ${money3(afResult.netProfit)}`}
+                  context="Monthly scope. True bottom-line contribution of the affiliate channel."
+                >
+                  <div className="p-3 rounded-lg bg-white/80 cursor-help">
+                    <p className="text-xs text-muted-foreground">Net Profit</p>
+                    <p className="text-xl font-bold text-green-600">{money3(afResult.netProfit)}</p>
+                    <p className="text-[10px] text-muted-foreground">After COGS + commission</p>
+                  </div>
+                </FormulaTooltip>
+                <FormulaTooltip
+                  label="Commission per Pack"
+                  meaning="Average affiliate commission cost per pack sold."
+                  formula={`initialCommission / afPacks\n= ${money3(afResult.monthlyPacks > 0 ? afResult.initialCommission / afResult.monthlyPacks : 0)}`}
+                  context="Per-pack scope. Useful for comparing against retail gross profit per pack."
+                >
+                  <div className="p-3 rounded-lg bg-white/80 cursor-help">
+                    <p className="text-xs text-muted-foreground">Commission/Pack</p>
+                    <p className="text-xl font-bold text-amber-600">{money3(afResult.monthlyPacks > 0 ? afResult.initialCommission / afResult.monthlyPacks : 0)}</p>
+                    <p className="text-[10px] text-muted-foreground">Per pack sold</p>
+                  </div>
+                </FormulaTooltip>
               </div>
             </CardContent>
           </Card>

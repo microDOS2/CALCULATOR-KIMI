@@ -13,7 +13,8 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Plus, Trash2, Megaphone, Users, Receipt } from "lucide-react";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip } from "@/components/FormulaTooltip";
 import type { MarketingEmployee, MarketingExpense, CalculatorState } from "@/types/calculator";
 import { money } from "@/lib/calculator";
 import { CsvImportCard } from "@/components/CsvImportCard";
@@ -105,7 +106,14 @@ export function MarketingTab({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Card className="border-l-4 border-l-pink-500 shadow-md bg-gradient-to-br from-white to-pink-50/40">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-pink-700">{money(totalSalary)}</p>
+                <FormulaTooltip
+                  label="Team Salaries"
+                  formula={`Σ(Employee Monthly Cost) = ${money(totalSalary)}\nHourly: rate × hrs/week × 52 / 12\nSalary: fixed monthly amount`}
+                  meaning="Sum of all marketing employee base salaries per month. These are fixed costs — paid regardless of sales volume."
+                  context="Each employee's salary is set individually below. Hourly employees convert to monthly via rate × hours/week × 52 weeks ÷ 12 months."
+                >
+                  <p className="text-2xl font-bold text-pink-700 cursor-help">{money(totalSalary)}</p>
+                </FormulaTooltip>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   Team Salaries/mo
                   <InfoTooltip text="Sum of all marketing employee base salaries per month. These are fixed costs — paid regardless of sales volume. Each employee's salary is set individually below." label="Team Salaries" />
@@ -114,7 +122,14 @@ export function MarketingTab({
             </Card>
             <Card className="border-l-4 border-l-fuchsia-500 shadow-md bg-gradient-to-br from-white to-fuchsia-50/40">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-fuchsia-700">{money(totalExpenses)}</p>
+                <FormulaTooltip
+                  label="Expenditures"
+                  formula={`Σ(Expense Amount) = ${money(totalExpenses)}\nAcross all ${marketingExpenses.length} expense line items`}
+                  meaning="Sum of all marketing expenses per month, before channel filtering."
+                  context="An expense only counts toward a channel's total if that channel's checkbox is checked below."
+                >
+                  <p className="text-2xl font-bold text-fuchsia-700 cursor-help">{money(totalExpenses)}</p>
+                </FormulaTooltip>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   Expenditures/mo
                   <InfoTooltip text="Sum of all marketing expenses per month, filtered by channel. An expense only counts toward a channel's total if that channel's checkbox is checked below. Use this to understand marketing spend per channel." label="Marketing Expenditures" />
@@ -123,7 +138,14 @@ export function MarketingTab({
             </Card>
             <Card className="border-l-4 border-l-rose-500 shadow-md bg-gradient-to-br from-white to-rose-50/40">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-rose-700">{money(grandTotal)}</p>
+                <FormulaTooltip
+                  label="Total Marketing"
+                  formula={`Team Salaries + Expenditures = ${money(totalSalary)} + ${money(totalExpenses)} = ${money(grandTotal)}`}
+                  meaning="Combined monthly marketing cost. Feeds into cash flow and operating profit."
+                  context="This is a fixed + semi-variable cost driver. Salaries are fixed; some expenses may scale with channel activity."
+                >
+                  <p className="text-2xl font-bold text-rose-700 cursor-help">{money(grandTotal)}</p>
+                </FormulaTooltip>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   Total Marketing/mo
                   <InfoTooltip text="Combined monthly marketing cost = Team Salaries + Expenditures. This feeds into the Executive Dashboard as a cost driver and affects operating profit calculations for each channel that carries marketing overhead." label="Total Marketing Cost" />
@@ -235,11 +257,17 @@ export function MarketingTab({
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">NAME</span>
-                        <Input value={emp.name} onChange={(e) => updateMarketingEmployee(emp.id, { name: e.target.value })} className="pt-5" placeholder="Employee Name" title="Employee's full name" />
+                        <div className="flex items-center">
+                          <Input value={emp.name} onChange={(e) => updateMarketingEmployee(emp.id, { name: e.target.value })} className="pt-5 flex-1" placeholder="Employee Name" title="Employee's full name" />
+                          <FieldHelp label="Employee Name" meaning="Display name for this marketing team member. Used in reports and CSV exports." />
+                        </div>
                       </div>
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">TITLE</span>
-                        <Input value={emp.title} onChange={(e) => updateMarketingEmployee(emp.id, { title: e.target.value })} className="pt-5" placeholder="e.g. Marketing Manager" title="Job title or role" />
+                        <div className="flex items-center">
+                          <Input value={emp.title} onChange={(e) => updateMarketingEmployee(emp.id, { title: e.target.value })} className="pt-5 flex-1" placeholder="e.g. Marketing Manager" title="Job title or role" />
+                          <FieldHelp label="Job Title" meaning="Role description (e.g., Marketing Manager, Content Writer, Paid Ads Specialist). For reference only — does not affect calculations." />
+                        </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <Label className="flex items-center gap-2 text-xs cursor-pointer">
@@ -248,13 +276,30 @@ export function MarketingTab({
                             {emp.isHourly ? "Hourly" : "Salary"}
                           </span>
                         </Label>
-                        <InfoTooltip text="Toggle between monthly salary (fixed amount per month) and hourly rate (computed from hours per week). Use hourly for part-time staff, contractors, or seasonal workers." label="Salary vs Hourly" />
+                        <FieldHelp
+                          label="Salary vs Hourly"
+                          meaning="Toggle between fixed monthly salary and hourly rate computation."
+                          formula={`Hourly → Monthly = rate × hrs/week × 52 / 12\nSalary → Monthly = fixed amount`}
+                          context="Use hourly for part-time staff, contractors, or seasonal workers. Use salary for full-time employees."
+                        />
                       </div>
                       <div className="flex items-end gap-2">
                         <div className="flex-1 text-xs text-muted-foreground pb-2">
-                          <span className="text-pink-700 font-medium">{money(computedMonthly)}/mo</span>
+                          <FormulaTooltip
+                            label="Computed Monthly Cost"
+                            formula={emp.isHourly
+                              ? `${emp.hourlyRate} × ${emp.hoursPerWeek} hrs/week × 52 / 12 = ${money(computedMonthly)}/mo`
+                              : `Fixed salary = ${money(emp.salary)}/mo`
+                            }
+                            meaning={emp.isHourly
+                              ? "Hourly rate converted to equivalent monthly cost."
+                              : "Fixed monthly base salary."
+                            }
+                            context={`Annual equivalent: ${money(computedMonthly * 12)}`}
+                          >
+                            <span className="text-pink-700 font-medium cursor-help">{money(computedMonthly)}/mo</span>
+                          </FormulaTooltip>
                           {emp.isHourly && <span className="text-[10px] ml-1">(computed)</span>}
-                          <InfoTooltip text={`${emp.isHourly ? `Hourly rate x ${emp.hoursPerWeek} hrs/week x 52 weeks / 12 months = ${money(computedMonthly)}/mo` : `Fixed monthly salary = ${money(emp.salary)}/mo`}. Annual: ${money(computedMonthly * 12)}`} label="Monthly Cost" />
                         </div>
                         <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeMarketingEmployee(emp.id)}>
                           <Trash2 className="h-4 w-4" />
@@ -267,9 +312,15 @@ export function MarketingTab({
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">SALARY/MO</span>
-                          <div className="relative">
+                          <div className="relative flex items-center">
                             <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
-                            <Input type="number" step="100" value={emp.salary} onChange={(e) => updateMarketingEmployee(emp.id, { salary: Number(e.target.value) })} className="pl-5 pt-5" placeholder="0" title="Monthly base salary before taxes and bonuses" />
+                            <Input type="number" step="100" value={emp.salary} onChange={(e) => updateMarketingEmployee(emp.id, { salary: Number(e.target.value) })} className="pl-5 pt-5 flex-1" placeholder="0" title="Monthly base salary before taxes and bonuses" />
+                            <FieldHelp
+                              label="Monthly Salary"
+                              meaning="Fixed monthly base salary in dollars. Paid every month regardless of hours worked or sales volume."
+                              formula={`Monthly = $${emp.salary}\nAnnual = $${emp.salary} × 12 = ${money(emp.salary * 12)}`}
+                              context="This is a fixed overhead cost. Affects cash flow and operating profit."
+                            />
                           </div>
                         </div>
                         <div className="flex items-center gap-1 text-xs text-muted-foreground pt-5">
@@ -280,14 +331,28 @@ export function MarketingTab({
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">HOURLY RATE</span>
-                          <div className="relative">
+                          <div className="relative flex items-center">
                             <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
-                            <Input type="number" step="0.50" value={emp.hourlyRate} onChange={(e) => updateMarketingEmployee(emp.id, { hourlyRate: Number(e.target.value) })} className="pl-5 pt-5" placeholder="0.00" title="Hourly wage rate before taxes" />
+                            <Input type="number" step="0.50" value={emp.hourlyRate} onChange={(e) => updateMarketingEmployee(emp.id, { hourlyRate: Number(e.target.value) })} className="pl-5 pt-5 flex-1" placeholder="0.00" title="Hourly wage rate before taxes" />
+                            <FieldHelp
+                              label="Hourly Rate"
+                              meaning="Dollar amount paid per hour worked."
+                              formula={`Monthly = ${emp.hourlyRate} × ${emp.hoursPerWeek} × 52 / 12 = ${money(computedMonthly)}`}
+                              context="Used to compute equivalent monthly cost for cash flow. Higher rate increases fixed overhead."
+                            />
                           </div>
                         </div>
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">HOURS/WEEK</span>
-                          <Input type="number" step="1" value={emp.hoursPerWeek} onChange={(e) => updateMarketingEmployee(emp.id, { hoursPerWeek: Number(e.target.value) })} className="pt-5" placeholder="40" title="Average hours worked per week" />
+                          <div className="flex items-center">
+                            <Input type="number" step="1" value={emp.hoursPerWeek} onChange={(e) => updateMarketingEmployee(emp.id, { hoursPerWeek: Number(e.target.value) })} className="pt-5 flex-1" placeholder="40" title="Average hours worked per week" />
+                            <FieldHelp
+                              label="Hours per Week"
+                              meaning="Average weekly hours this employee works."
+                              formula={`Monthly = rate × ${emp.hoursPerWeek} hrs × 52 weeks / 12 months`}
+                              context="Standard full-time = 40 hrs/week. Part-time = 20-30. Used with hourly rate to compute monthly equivalent."
+                            />
+                          </div>
                         </div>
                         <div className="flex items-center gap-1 text-xs text-muted-foreground pt-5">
                           Computed: <span className="font-medium text-pink-700">{money(computedMonthly)}/mo</span>
@@ -297,8 +362,8 @@ export function MarketingTab({
                     )}
                   </CardContent>
                 </Card>
-              )}
-            )}
+              );
+              })}
             </div>
           )}
 
@@ -385,27 +450,39 @@ export function MarketingTab({
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">CATEGORY</span>
-                        <Select value={exp.category} onValueChange={(v) => updateMarketingExpense(exp.id, { category: v as MarketingExpense["category"] })}>
-                          <SelectTrigger className="pt-5 h-12"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Digital Ads">Digital Ads</SelectItem>
-                            <SelectItem value="Trade Shows">Trade Shows</SelectItem>
-                            <SelectItem value="Content">Content</SelectItem>
-                            <SelectItem value="PR">PR</SelectItem>
-                            <SelectItem value="Influencer">Influencer</SelectItem>
-                            <SelectItem value="Custom">Custom</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <div className="flex items-center">
+                          <Select value={exp.category} onValueChange={(v) => updateMarketingExpense(exp.id, { category: v as MarketingExpense["category"] })}>
+                            <SelectTrigger className="pt-5 h-12 flex-1"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Digital Ads">Digital Ads</SelectItem>
+                              <SelectItem value="Trade Shows">Trade Shows</SelectItem>
+                              <SelectItem value="Content">Content</SelectItem>
+                              <SelectItem value="PR">PR</SelectItem>
+                              <SelectItem value="Influencer">Influencer</SelectItem>
+                              <SelectItem value="Custom">Custom</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FieldHelp label="Category" meaning="Expense classification. Used for color-coding and filtering. Does not directly affect calculations — the amount and channel attribution do." />
+                        </div>
                       </div>
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">DESCRIPTION</span>
-                        <Input value={exp.name} onChange={(e) => updateMarketingExpense(exp.id, { name: e.target.value })} className="pt-5" placeholder="e.g. Google Ads Q1" title="Descriptive name for this expenditure line item" />
+                        <div className="flex items-center">
+                          <Input value={exp.name} onChange={(e) => updateMarketingExpense(exp.id, { name: e.target.value })} className="pt-5 flex-1" placeholder="e.g. Google Ads Q1" title="Descriptive name for this expenditure line item" />
+                          <FieldHelp label="Description" meaning="Free-form name for this expense line. Used in reports and CSV exports. Does not affect calculations." />
+                        </div>
                       </div>
                       <div className="relative">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-medium">AMOUNT/MO</span>
-                        <div className="relative">
+                        <div className="relative flex items-center">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
-                          <Input type="number" step="100" value={exp.amount} onChange={(e) => updateMarketingExpense(exp.id, { amount: Number(e.target.value) })} className="pl-5 pt-5" placeholder="0" title="Monthly spend for this line item" />
+                          <Input type="number" step="100" value={exp.amount} onChange={(e) => updateMarketingExpense(exp.id, { amount: Number(e.target.value) })} className="pl-5 pt-5 flex-1" placeholder="0" title="Monthly spend for this line item" />
+                          <FieldHelp
+                            label="Monthly Amount"
+                            meaning="Dollar amount spent per month on this marketing activity."
+                            formula={`Annual = $${exp.amount} × 12 = ${money(exp.amount * 12)}`}
+                            context="This is a variable/semi-fixed marketing cost. Affects total marketing spend and cash flow. Higher amounts reduce operating profit."
+                          />
                         </div>
                       </div>
                       <div className="flex items-end gap-2">
@@ -435,7 +512,12 @@ export function MarketingTab({
                           {ch.label}
                         </Label>
                       ))}
-                      <InfoTooltip text="Select which channels this marketing expense is tied to. Only included channels will have this cost attributed." label="Channel Attribution" />
+                      <FieldHelp
+                        label="Channel Attribution"
+                        meaning="Select which channels this marketing expense is tied to."
+                        formula={`Retail total += ${exp.channels.retail ? money(exp.amount) : "$0"}\nWholesale total += ${exp.channels.wholesale ? money(exp.amount) : "$0"}\nDistributor total += ${exp.channels.distributor ? money(exp.amount) : "$0"}`}
+                        context="Only included channels will have this cost attributed in per-channel summaries. Use this to understand marketing ROI per channel."
+                      />
                     </div>
                   </CardContent>
                 </Card>
@@ -454,9 +536,24 @@ export function MarketingTab({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="text-xs">Channel</TableHead>
-                          <TableHead className="text-xs text-right">Monthly</TableHead>
-                          <TableHead className="text-xs text-right">Annual</TableHead>
+                          <TableHead className="text-xs">
+                            <span className="flex items-center gap-1">
+                              Channel
+                              <FieldHelp label="Channel" meaning="Sales channel being analyzed." />
+                            </span>
+                          </TableHead>
+                          <TableHead className="text-xs text-right">
+                            <span className="flex items-center justify-end gap-1">
+                              Monthly
+                              <FieldHelp label="Monthly" meaning="Sum of all expenses attributed to this channel per month." />
+                            </span>
+                          </TableHead>
+                          <TableHead className="text-xs text-right">
+                            <span className="flex items-center justify-end gap-1">
+                              Annual
+                              <FieldHelp label="Annual" meaning="Monthly channel total × 12 months." />
+                            </span>
+                          </TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -466,9 +563,21 @@ export function MarketingTab({
                           { label: "Distributor", amount: marketingExpenses.filter((e) => e.channels.distributor).reduce((s, e) => s + e.amount, 0) },
                         ].map((row) => (
                           <TableRow key={row.label}>
-                            <TableCell className="text-xs">{row.label}</TableCell>
-                            <TableCell className="text-xs text-right">{money(row.amount)}</TableCell>
-                            <TableCell className="text-xs text-right">{money(row.amount * 12)}</TableCell>
+                            <TableCell className="text-xs">
+                              <FormulaTooltip label={row.label} formula={`Σ(Expense Amount where ${row.label}=true) = ${money(row.amount)}`} meaning={`Total monthly marketing spend attributed to the ${row.label} channel.`}>
+                                <span className="cursor-help">{row.label}</span>
+                              </FormulaTooltip>
+                            </TableCell>
+                            <TableCell className="text-xs text-right">
+                              <FormulaTooltip label={`${row.label} Monthly`} formula={`${money(row.amount)}/mo`} meaning={`Monthly marketing cost for ${row.label}.`}>
+                                <span className="cursor-help">{money(row.amount)}</span>
+                              </FormulaTooltip>
+                            </TableCell>
+                            <TableCell className="text-xs text-right">
+                              <FormulaTooltip label={`${row.label} Annual`} formula={`${money(row.amount)} × 12 = ${money(row.amount * 12)}`} meaning={`Annual marketing cost for ${row.label}.`}>
+                                <span className="cursor-help">{money(row.amount * 12)}</span>
+                              </FormulaTooltip>
+                            </TableCell>
                           </TableRow>
                         ))}
                       </TableBody>

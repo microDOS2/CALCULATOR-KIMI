@@ -9,6 +9,9 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Info, Plus, Trash2, TrendingDown, UserCog } from "lucide-react";
 import type { CalculatorState, CalculationResult } from "@/types/calculator";
+import { FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip, FormulaBadge } from "@/components/FormulaTooltip";
+import { money } from "@/lib/calculator";
 
 interface Props {
   state: CalculatorState;
@@ -25,7 +28,7 @@ const basisOptions: Array<{ value: "gross" | "net"; label: string; tooltip: stri
   {
     value: "net",
     label: "Net Revenue",
-    tooltip: "Percentage of revenue after deducting COGS and channel-specific costs",
+    tooltip: "Percentage of revenue after deducting COGS and channel costs",
   },
 ];
 
@@ -125,26 +128,54 @@ export function OverridesTab({ state, result, updateState }: Props) {
         <Card className="border-l-4 border-l-emerald-500 shadow-md bg-gradient-to-br from-white to-emerald-50/40 dark:from-slate-900 dark:to-emerald-950/20">
           <CardContent className="pt-6">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="text-center">
-                <p className="text-2xl font-bold text-emerald-700">{state.overrides.length}</p>
-                <p className="text-xs text-muted-foreground">Total Entries</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold text-emerald-700">{activeCount}</p>
-                <p className="text-xs text-muted-foreground">Active</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold text-amber-600">
-                  ${totalOverrideCost.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                </p>
-                <p className="text-xs text-muted-foreground">Monthly Cost</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold text-amber-600">
-                  ${(totalOverrideCost * 12).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                </p>
-                <p className="text-xs text-muted-foreground">Annual Cost</p>
-              </div>
+              <FormulaTooltip
+                label="Total Override Entries"
+                meaning="Number of override payment records configured."
+                formula="COUNT(all override entries)"
+                context="Configuration scope. Includes both active and inactive entries."
+              >
+                <div className="text-center cursor-help">
+                  <p className="text-2xl font-bold text-emerald-700">{state.overrides.length}</p>
+                  <p className="text-xs text-muted-foreground">Total Entries</p>
+                </div>
+              </FormulaTooltip>
+              <FormulaTooltip
+                label="Active Overrides"
+                meaning="Number of override entries currently enabled."
+                formula="COUNT(override entries where enabled = true)"
+                context="Configuration scope. Only enabled entries contribute to monthly cost."
+              >
+                <div className="text-center cursor-help">
+                  <p className="text-2xl font-bold text-emerald-700">{activeCount}</p>
+                  <p className="text-xs text-muted-foreground">Active</p>
+                </div>
+              </FormulaTooltip>
+              <FormulaTooltip
+                label="Monthly Override Cost"
+                meaning="Total monthly cost of all active overrides."
+                formula="Sum over all enabled overrides of: basisRevenue * (percentage / 100)"
+                context="Monthly scope. basisRevenue = gross or net revenue from selected channels."
+              >
+                <div className="text-center cursor-help">
+                  <p className="text-2xl font-bold text-amber-600">
+                    ${totalOverrideCost.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Monthly Cost</p>
+                </div>
+              </FormulaTooltip>
+              <FormulaTooltip
+                label="Annual Override Cost"
+                meaning="Projected annual cost of all active overrides."
+                formula="monthlyCost * 12"
+                context="Annual scope. Linear projection assuming steady state."
+              >
+                <div className="text-center cursor-help">
+                  <p className="text-2xl font-bold text-amber-600">
+                    ${(totalOverrideCost * 12).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Annual Cost</p>
+                </div>
+              </FormulaTooltip>
             </div>
           </CardContent>
         </Card>
@@ -189,14 +220,20 @@ export function OverridesTab({ state, result, updateState }: Props) {
                       >
                         #{idx + 1}
                       </Badge>
-                      <Input
-                        value={override.name}
-                        onChange={(e) =>
-                          updateOverride(override.id, { name: e.target.value })
-                        }
-                        className="w-48 font-semibold"
-                        placeholder="Override name"
-                      />
+                      <div className="space-y-1">
+                        <Label className="text-xs flex items-center gap-1">
+                          Override Name
+                          <FieldHelp label="Override Name" meaning="Descriptive name for this override payment recipient." context="Functional label only." />
+                        </Label>
+                        <Input
+                          value={override.name}
+                          onChange={(e) =>
+                            updateOverride(override.id, { name: e.target.value })
+                          }
+                          className="w-48 font-semibold h-8"
+                          placeholder="Override name"
+                        />
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <Tooltip>
@@ -235,14 +272,12 @@ export function OverridesTab({ state, result, updateState }: Props) {
                     <div className="space-y-2">
                       <Label className="flex items-center gap-1 text-xs font-medium">
                         Percentage
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Info className="h-3 w-3 text-muted-foreground cursor-help" />
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>Percentage of revenue paid as override</p>
-                          </TooltipContent>
-                        </Tooltip>
+                        <FieldHelp
+                          label="Override Percentage"
+                          meaning="Percentage of revenue paid as this override."
+                          formula="amount = basisRevenue * (percentage / 100)"
+                          context="Monthly scope. Applied to gross or net revenue from selected channels."
+                        />
                       </Label>
                       <div className="flex items-center gap-2">
                         <Input
@@ -288,13 +323,30 @@ export function OverridesTab({ state, result, updateState }: Props) {
                             </TooltipContent>
                           </Tooltip>
                         ))}
+                        <FormulaBadge
+                          label="Basis Formula"
+                          meaning="Whether the percentage applies to gross or net revenue."
+                          formula={override.basis === "gross"
+                            ? "basisRevenue = Sum(selected channel revenues)"
+                            : "basisRevenue = Sum(selected channel revenues) - Sum(selected channel COGS)"
+                          }
+                          context="Monthly scope. Net basis deducts cogsPerPack * channelPacks from revenue."
+                        />
                       </div>
                     </div>
                   </div>
 
                   {/* Row 2: Channel Toggles — all 4 always selectable */}
                   <div className="space-y-2">
-                    <Label className="text-xs font-medium">Applies to Channels</Label>
+                    <Label className="text-xs font-medium flex items-center gap-1">
+                      Applies to Channels
+                      <FieldHelp
+                        label="Channel Selection"
+                        meaning="Which revenue channels contribute to this override's basis."
+                        formula="Selected channel revenues (and COGS if net) are summed for basisRevenue"
+                        context="Monthly scope. Retail/Wholesale/Distributor from order volumes. Affiliate from afGrossRevenue."
+                      />
+                    </Label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
                         {
@@ -356,12 +408,19 @@ export function OverridesTab({ state, result, updateState }: Props) {
                   {override.enabled && (
                     <>
                       <Separator />
-                      <div className="flex items-center gap-2 text-sm">
+                      <div className="flex items-center gap-2 text-sm flex-wrap">
                         <TrendingDown className="h-4 w-4 text-amber-600" />
                         <span className="text-muted-foreground">Monthly impact:</span>
-                        <span className="font-semibold text-amber-700">
-                          ${monthlyAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                        </span>
+                        <FormulaTooltip
+                          label={`${override.name} Monthly Cost`}
+                          meaning="Calculated monthly cost of this override."
+                          formula={`basisRevenue * (percentage / 100) = ${money(monthlyAmount)}`}
+                          context="Monthly scope. basisRevenue = Sum(selected channel revenues)${override.basis === 'net' ? ' - Sum(selected channel COGS)' : ''}."
+                        >
+                          <span className="font-semibold text-amber-700 cursor-help">
+                            ${monthlyAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                          </span>
+                        </FormulaTooltip>
                         <span className="text-muted-foreground text-xs">
                           ({override.percentage}% of{" "}
                           {override.basis === "gross" ? "gross" : "net"} revenue from{" "}

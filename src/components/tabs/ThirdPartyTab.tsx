@@ -10,7 +10,8 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import type { ThirdPartyCompany } from "@/types/calculator";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip, FormulaBadge } from "@/components/FormulaTooltip";
 import { money } from "@/lib/calculator";
 
 interface ThirdPartyTabProps {
@@ -41,24 +42,45 @@ export function ThirdPartyTab({ companies, updateCompany, updateItem }: ThirdPar
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-3 gap-3">
-            <Card className="bg-muted/30">
-              <CardContent className="p-3">
-                <div className="text-xs text-muted-foreground">Total Monthly (Included)</div>
-                <div className="text-xl font-bold tabular-nums">{money(totalMonthly)}</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-muted/30">
-              <CardContent className="p-3">
-                <div className="text-xs text-muted-foreground">Total Weekly</div>
-                <div className="text-xl font-bold tabular-nums">{money(totalMonthly / 4.33)}</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-muted/30">
-              <CardContent className="p-3">
-                <div className="text-xs text-muted-foreground">Total Daily</div>
-                <div className="text-xl font-bold tabular-nums">{money(totalMonthly / 30.44)}</div>
-              </CardContent>
-            </Card>
+            <FormulaTooltip
+              label="Total Monthly (Included)"
+              meaning="Sum of all third-party line item costs where the provider is marked 'Included'."
+              formula="Sum over all included companies of Sum(item.cost)"
+              context="Monthly scope. Only included companies contribute. Feeds into ohTotal when includeThirdParty is true."
+            >
+              <Card className="bg-muted/30 cursor-help">
+                <CardContent className="p-3">
+                  <div className="text-xs text-muted-foreground">Total Monthly (Included)</div>
+                  <div className="text-xl font-bold tabular-nums">{money(totalMonthly)}</div>
+                </CardContent>
+              </Card>
+            </FormulaTooltip>
+            <FormulaTooltip
+              label="Total Weekly"
+              meaning="Included third-party costs expressed as a weekly average."
+              formula="totalMonthly / 4.33"
+              context="Weekly scope. 4.33 weeks per month average."
+            >
+              <Card className="bg-muted/30 cursor-help">
+                <CardContent className="p-3">
+                  <div className="text-xs text-muted-foreground">Total Weekly</div>
+                  <div className="text-xl font-bold tabular-nums">{money(totalMonthly / 4.33)}</div>
+                </CardContent>
+              </Card>
+            </FormulaTooltip>
+            <FormulaTooltip
+              label="Total Daily"
+              meaning="Included third-party costs expressed as a daily average."
+              formula="totalMonthly / 30.44"
+              context="Daily scope. 30.44 days per month average."
+            >
+              <Card className="bg-muted/30 cursor-help">
+                <CardContent className="p-3">
+                  <div className="text-xs text-muted-foreground">Total Daily</div>
+                  <div className="text-xl font-bold tabular-nums">{money(totalMonthly / 30.44)}</div>
+                </CardContent>
+              </Card>
+            </FormulaTooltip>
           </div>
         </CardContent>
       </Card>
@@ -72,12 +94,31 @@ export function ThirdPartyTab({ companies, updateCompany, updateItem }: ThirdPar
               <CollapsibleTrigger className="flex items-center justify-between w-full p-3 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors">
                 <div className="flex items-center gap-3">
                   <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-                  <span className="font-medium text-sm">{company.name}</span>
-                  {company.included && companyTotal > 0 && <span className="text-xs text-muted-foreground">{money(companyTotal)}</span>}
+                  <span className="font-medium text-sm">
+                    {company.name}
+                    <FieldHelp label={company.name} meaning={`${company.name} service provider category. Toggle Include to add its total cost to monthly overhead.`} context="Monthly scope. Included companies flow into ohTotal via calculator." />
+                  </span>
+                  {company.included && companyTotal > 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      {money(companyTotal)}
+                      <FormulaBadge
+                        label={`${company.name} Total`}
+                        meaning="Sum of all line item costs for this provider."
+                        formula="Sum(item.cost) for all items in this company"
+                        context="Monthly scope. Only included if the company toggle is on."
+                      />
+                    </span>
+                  )}
                 </div>
                 <label className="flex items-center gap-2 text-sm cursor-pointer" onClick={(e) => e.stopPropagation()}>
                   <Checkbox checked={company.included} onCheckedChange={(v) => updateCompany(company.name, { included: !!v })} />
-                  Include
+                  <span className="text-xs">Include</span>
+                  <FieldHelp
+                    label="Include Toggle"
+                    meaning="Whether this provider's costs are included in monthly overhead."
+                    formula="If included: companyTotal added to thirdPartyTotal, which feeds ohTotal"
+                    context="Monthly scope. Affects per-pack overhead allocation and operating profit."
+                  />
                 </label>
               </CollapsibleTrigger>
               <CollapsibleContent>
@@ -86,20 +127,43 @@ export function ThirdPartyTab({ companies, updateCompany, updateItem }: ThirdPar
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-12">#</TableHead>
-                          <TableHead>Line Item</TableHead>
-                          <TableHead className="text-right w-36">Cost ($)</TableHead>
+                          <TableHead className="w-12">
+                            #
+                            <FieldHelp label="Line Number" meaning="Sequential index for this service line item." />
+                          </TableHead>
+                          <TableHead>
+                            Line Item
+                            <FieldHelp label="Line Item" meaning="Descriptive name of the specific service or cost." context="Functional label only." />
+                          </TableHead>
+                          <TableHead className="text-right w-36">
+                            Cost ($)
+                            <FieldHelp
+                              label="Monthly Cost"
+                              meaning="Monthly cost of this specific service line item."
+                              formula="Direct input. Added to companyTotal, which feeds thirdPartyTotal if included."
+                              context="Monthly scope. Individual line item cost in dollars."
+                            />
+                          </TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {company.items.map((item, idx) => (
                           <TableRow key={item.name}>
                             <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
-                            <TableCell>{item.name}</TableCell>
+                            <TableCell>
+                              {item.name}
+                              <FieldHelp label={item.name} meaning={`${item.name} — specific service within ${company.name}.`} context="Functional label only." />
+                            </TableCell>
                             <TableCell className="text-right">
                               <Input type="number" step="0.01" min={0} value={item.cost}
                                 onChange={(e) => updateItem(company.name, item.name, Number(e.target.value))}
                                 className="h-8 w-32 ml-auto" />
+                              <FormulaBadge
+                                label={`${item.name} Cost`}
+                                meaning="Monthly cost input for this line item."
+                                formula={`Current value: ${money(item.cost)}`}
+                                context="Monthly scope. Contributes to companyTotal when included."
+                              />
                             </TableCell>
                           </TableRow>
                         ))}

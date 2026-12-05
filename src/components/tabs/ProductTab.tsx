@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Trash2, Scale } from "lucide-react";
 import { FormulaTooltip, FormulaBadge } from "@/components/FormulaTooltip";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
 import type { CalculatorState, CalculationResult, SKU, Ingredient } from "@/types/calculator";
 import { money3, MG_PER_OZ, toOz, fmtWeight } from "@/lib/calculator";
 import { CsvImportSection } from "@/components/CsvImportSection";
@@ -103,15 +103,25 @@ export function ProductTab({
             <div key={sku.id} className="border rounded-lg p-4 space-y-3">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor={`sku-name-${sku.id}`} className="text-xs">SKU Name</Label>
+                  <Label htmlFor={`sku-name-${sku.id}`} className="text-xs">
+                    SKU Name
+                    <FieldHelp
+                      label="SKU Name"
+                      meaning="A human-readable identifier for this product variant."
+                      context="Used in reports, order composition, and packaging configuration. Keep names short but descriptive."
+                    />
+                  </Label>
                   <Input id={`sku-name-${sku.id}`} value={sku.name} onChange={(e) => updateSKU(sku.id, { name: e.target.value })} className="h-8" />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`sku-units-${sku.id}`} className="text-xs">
                     Units / Pack
-                    <FormulaBadge
+                    <FieldHelp
                       label="Units per Pack"
-                      formula={`Number of units (e.g., pills, items) in each retail pack. Current: ${sku.unitsPerPack}`}
+                      meaning="How many individual items (pills, capsules, items) are inside one retail pack."
+                      formula={`Current: ${sku.unitsPerPack} units/pack\nTotal ingredient cost scales linearly with this number.`}
+                      context="Affects total ingredient cost per pack, total weight, and COGS. Minimum is 1."
+                      example="60 capsules per bottle, 30 servings per container, 12 bars per box."
                     />
                   </Label>
                   <Input id={`sku-units-${sku.id}`} type="number" min={1} inputMode="decimal" value={sku.unitsPerPack}
@@ -120,9 +130,12 @@ export function ProductTab({
                 <div className="space-y-1">
                   <Label htmlFor={`sku-price-${sku.id}`} className="text-xs">
                     Retail Price / Pack
-                    <FormulaBadge
-                      label="Retail Price"
-                      formula={`Final consumer price for one pack. Current: ${money3(sku.retailPrice)}`}
+                    <FieldHelp
+                      label="Retail Price per Pack"
+                      meaning="The full consumer-facing price for one pack before any discounts, taxes, or shipping."
+                      formula={`Current: ${money3(sku.retailPrice)}\nWholesale = Retail × (1 − Wholesale Discount%)\nDistributor = Wholesale × (1 − Distributor Discount%)`}
+                      context="This is the anchor price. All channel prices cascade from it. A $0 price produces zero revenue and makes margin percentages unavailable. Values are clamped to non-negative."
+                      example="$57.50 per bottle, $29.99 per box."
                     />
                   </Label>
                   <Input id={`sku-price-${sku.id}`} type="number" step="0.01" min={0} inputMode="decimal" value={sku.retailPrice}
@@ -144,6 +157,13 @@ export function ProductTab({
                   <div key={k} className="space-y-1">
                     <Label htmlFor={`sku-${sku.id}-${k}`} className="text-xs">
                       % {k === "mixR" ? "Retail" : k === "mixW" ? "Wholesale" : "Distributor"}
+                      <FieldHelp
+                        label={`${k === "mixR" ? "Retail" : k === "mixW" ? "Wholesale" : "Distributor"} Sales Mix`}
+                        meaning={`What percentage of this SKU's sales go through the ${k === "mixR" ? "Retail" : k === "mixW" ? "Wholesale" : "Distributor"} channel.`}
+                        formula={`Current: ${sku[k]}%\nAll three channels must sum to 100%. When you change one, the others auto-adjust proportionally.`}
+                        context={`Used to split order quantity and monthly volume into channel-specific pack counts. If set to 0, no packs flow through this channel for this SKU.`}
+                        example="Retail 40%, Wholesale 35%, Distributor 25%"
+                      />
                     </Label>
                     <Input id={`sku-${sku.id}-${k}`} type="number" min={0} max={100} inputMode="decimal" value={sku[k]}
                       onChange={(e) => updateSKU(sku.id, enforceMix(k, Number(e.target.value), sku))} className="h-8" />
@@ -175,7 +195,16 @@ export function ProductTab({
               const item = state.order.find((o) => o.skuId === sku.id);
               return (
                 <div key={sku.id} className="space-y-1">
-                  <Label htmlFor={`order-qty-${sku.id}`} className="text-xs font-medium">{sku.name}</Label>
+                  <Label htmlFor={`order-qty-${sku.id}`} className="text-xs font-medium">
+                    {sku.name}
+                    <FieldHelp
+                      label={`Order Quantity — ${sku.name}`}
+                      meaning="How many packs of this SKU are in the current purchase order."
+                      formula={`Current: ${item?.qty ?? 0} packs\nOrder total = Σ(packs × units/pack) total units\nBlended values = weighted average across all SKUs by order quantity.`}
+                      context="This is the purchase order quantity, NOT monthly sales volume. Used for PO analysis, ingredient MOQ tier selection, and blended cost calculations. Set to 0 if this SKU is not in the order. Negative values are clamped to 0."
+                      example="500 packs of SKU A, 250 packs of SKU B."
+                    />
+                  </Label>
                   <Input id={`order-qty-${sku.id}`} type="number" min={0} inputMode="decimal" value={item?.qty ?? 0}
                     onChange={(e) => updateOrderQty(sku.id, Math.max(0, Number(e.target.value)))} className="h-8" />
                 </div>
@@ -195,7 +224,9 @@ export function ProductTab({
                 <InfoTooltip text="Ingredients are the raw materials that go into each unit of your product. Enter the amount per unit (in milligrams) and the cost per milligram. The calculator multiplies these to get your total ingredient cost per pack. This is your raw material / direct material cost." label="Ingredients / Components" />
                 <FormulaBadge
                   label="Ingredients"
-                  formula={`Define components per unit. Cost is per milligram. Total ingredient cost = Σ(mg/unit × units/pack × $/mg)`}
+                  formula={`Σ(mg/unit × units/pack × $/mg) = ${money3(result.avgIngCostPerPack)} per pack`}
+                  meaning="Total ingredient cost is the sum of each ingredient's weight per unit, multiplied by units per pack, multiplied by the effective cost per milligram (after MOQ tier selection)."
+                  context="This is your direct material cost — the core variable cost of goods sold."
                 />
               </CardTitle>
               <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-destructive/10 text-destructive">Required</span>
@@ -225,28 +256,38 @@ export function ProductTab({
                 <Input id={nameFieldId} placeholder="Name" value={ing.name}
                   onChange={(e) => updateIngredient(ing.id, { name: e.target.value })} className="h-8"
                   aria-label={`Ingredient name for ${ing.name || 'new ingredient'}`} />
-                <Input id={mgFieldId} type="number" step={state.unitSystem === 'mg' ? "0.0001" : "0.000001"}
-                  inputMode="decimal"
-                  placeholder={state.unitSystem === 'mg' ? 'mg' : 'oz'}
-                  value={state.unitSystem === 'mg' ? ing.mgPerUnit : Number((ing.mgPerUnit / MG_PER_OZ).toFixed(6))}
-                  onChange={(e) => {
-                    const raw = Number(e.target.value);
-                    clampIng(ing.id, 'mgPerUnit', raw, (clamped) => {
-                      updateIngredient(ing.id, { mgPerUnit: state.unitSystem === 'mg' ? clamped : clamped * MG_PER_OZ });
-                    });
-                  }} className="h-8 w-28"
-                  aria-label={`${state.unitSystem === 'mg' ? 'Milligrams' : 'Ounces'} per unit for ${ing.name || 'new ingredient'}`} />
-                <Input id={costFieldId} type="number" step={state.unitSystem === 'mg' ? "0.000001" : "0.0000001"}
-                  inputMode="decimal"
-                  placeholder={state.unitSystem === 'mg' ? '$/mg' : '$/oz'}
-                  value={state.unitSystem === 'mg' ? ing.costPerMg : Number((ing.costPerMg * MG_PER_OZ).toFixed(7))}
-                  onChange={(e) => {
-                    const raw = Number(e.target.value);
-                    clampIng(ing.id, 'costPerMg', raw, (clamped) => {
-                      updateIngredient(ing.id, { costPerMg: state.unitSystem === 'mg' ? clamped : clamped / MG_PER_OZ });
-                    });
-                  }} className="h-8 w-28"
-                  aria-label={`Cost per ${state.unitSystem === 'mg' ? 'milligram' : 'ounce'} for ${ing.name || 'new ingredient'}`} />
+                <div className="space-y-0.5">
+                  <Label htmlFor={mgFieldId} className="text-[10px] text-muted-foreground sr-only">
+                    {state.unitSystem === 'mg' ? 'mg / unit' : 'oz / unit'}
+                  </Label>
+                  <Input id={mgFieldId} type="number" step={state.unitSystem === 'mg' ? "0.0001" : "0.000001"}
+                    inputMode="decimal"
+                    placeholder={state.unitSystem === 'mg' ? 'mg' : 'oz'}
+                    value={state.unitSystem === 'mg' ? ing.mgPerUnit : Number((ing.mgPerUnit / MG_PER_OZ).toFixed(6))}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      clampIng(ing.id, 'mgPerUnit', raw, (clamped) => {
+                        updateIngredient(ing.id, { mgPerUnit: state.unitSystem === 'mg' ? clamped : clamped * MG_PER_OZ });
+                      });
+                    }} className="h-8 w-28"
+                    aria-label={`${state.unitSystem === 'mg' ? 'Milligrams' : 'Ounces'} per unit for ${ing.name || 'new ingredient'}`} />
+                </div>
+                <div className="space-y-0.5">
+                  <Label htmlFor={costFieldId} className="text-[10px] text-muted-foreground sr-only">
+                    {state.unitSystem === 'mg' ? '$ / mg' : '$ / oz'}
+                  </Label>
+                  <Input id={costFieldId} type="number" step={state.unitSystem === 'mg' ? "0.000001" : "0.0000001"}
+                    inputMode="decimal"
+                    placeholder={state.unitSystem === 'mg' ? '$/mg' : '$/oz'}
+                    value={state.unitSystem === 'mg' ? ing.costPerMg : Number((ing.costPerMg * MG_PER_OZ).toFixed(7))}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      clampIng(ing.id, 'costPerMg', raw, (clamped) => {
+                        updateIngredient(ing.id, { costPerMg: state.unitSystem === 'mg' ? clamped : clamped / MG_PER_OZ });
+                      });
+                    }} className="h-8 w-28"
+                    aria-label={`Cost per ${state.unitSystem === 'mg' ? 'milligram' : 'ounce'} for ${ing.name || 'new ingredient'}`} />
+                </div>
                 <Button size="sm" variant="ghost" className="text-destructive h-8"
                   onClick={() => removeIngredient(ing.id)}
                   aria-label={`Remove ingredient ${ing.name || ing.id}`}>
@@ -270,7 +311,7 @@ export function ProductTab({
                     </span>
                     <span className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider">Tool</span>
                     <InfoTooltip
-                      text="Set lower cost-per-mg when ordering larger quantities. The calculator auto-selects the right tier based on total order volume. Example: $0.70/mg at 1kg, $0.55/mg at 5kg."
+                      text="Set lower cost-per-mg when ordering larger quantities. The calculator auto-selects the right tier based on total order volume across all SKUs. Example: $0.70/mg at 1kg, $0.55/mg at 5kg. If no tier qualifies, the base costPerMg is used."
                       label="MOQ Pricing Tiers"
                     />
                   </CardTitle>
@@ -287,7 +328,16 @@ export function ProductTab({
                   {ing.moqTiers.map((tier, idx) => (
                     <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
                       <div className="space-y-0.5">
-                        <Label htmlFor={`moq-min-${ing.id}-${idx}`} className="text-[10px] text-muted-foreground">Min Order (mg)</Label>
+                        <Label htmlFor={`moq-min-${ing.id}-${idx}`} className="text-[10px] text-muted-foreground">
+                          Min Order (mg)
+                          <FieldHelp
+                            label="MOQ Tier Minimum Order (mg)"
+                            meaning="The minimum total milligrams of this ingredient that must be ordered to qualify for this tier's discounted cost."
+                            formula={`Tier ${idx + 1}: ≥ ${tier.minOrderMg.toLocaleString()} mg qualifies\nTotal mg ordered = Σ(mg/unit × units/pack × order qty) across all SKUs using this ingredient.`}
+                            context="Tiers are evaluated highest-first. If your total order volume meets or exceeds this threshold, the tier's costPerMg is used instead of the base rate. If no tier qualifies, the base costPerMg applies."
+                            example="1,000,000 mg (1 kg) minimum for a bulk discount tier."
+                          />
+                        </Label>
                         <Input
                           id={`moq-min-${ing.id}-${idx}`}
                           type="number"
@@ -303,7 +353,16 @@ export function ProductTab({
                         />
                       </div>
                       <div className="space-y-0.5">
-                        <Label htmlFor={`moq-cost-${ing.id}-${idx}`} className="text-[10px] text-muted-foreground">Cost / mg ($)</Label>
+                        <Label htmlFor={`moq-cost-${ing.id}-${idx}`} className="text-[10px] text-muted-foreground">
+                          Cost / mg ($)
+                          <FieldHelp
+                            label="MOQ Tier Cost per Milligram"
+                            meaning="The discounted cost per milligram for this ingredient when the minimum order threshold is met."
+                            formula={`Tier ${idx + 1}: $${money3(tier.costPerMg)}/mg when ordering ≥ ${tier.minOrderMg.toLocaleString()} mg\nBase rate: $${money3(ing.costPerMg)}/mg`}
+                            context="Must be less than or equal to the base costPerMg to represent a discount. If higher, the tier will never be selected because the base rate is always cheaper."
+                            example="$0.00015/mg vs base $0.00020/mg = 25% discount at this volume."
+                          />
+                        </Label>
                         <Input
                           id={`moq-cost-${ing.id}-${idx}`}
                           type="number"
@@ -366,7 +425,9 @@ export function ProductTab({
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3">
             <FormulaTooltip
               label="Blended Ingredient Cost / Pack"
-              formula={`Σ(ingredient mg × units/pack × $/mg) = ${money3(result.avgIngCostPerPack)}`}
+              formula={`Σ(ingredient mg × units/pack × effective $/mg) = ${money3(result.avgIngCostPerPack)}`}
+              meaning="Weighted-average ingredient cost per pack across all SKUs in the order, using MOQ-tier-adjusted costs."
+              context={`Order-based weighted average. If no order quantities are set, this is $0.\nFormula: total ingredient cost / total packs = ${money3(result.avgIngCostPerPack)}`}
             >
               <Card className="cursor-help">
                 <CardContent className="p-3">
@@ -379,6 +440,8 @@ export function ProductTab({
             <FormulaTooltip
               label="Blended COGS / Pack"
               formula={`Ingredients (${money3(result.avgIngCostPerPack)}) + Packaging (${money3(result.totalPackagingCostPerPack)}) = ${money3(result.cogsPerPack)}`}
+              meaning="Cost of Goods Sold per pack: the total direct cost to produce one pack."
+              context={`COGS = direct materials (ingredients) + direct packaging. Does not include overhead, shipping, or taxes.\nIf order quantity is 0, COGS is $0.`}
             >
               <Card className="cursor-help">
                 <CardContent className="p-3">
@@ -390,7 +453,9 @@ export function ProductTab({
 
             <FormulaTooltip
               label="Cost / mg"
-              formula={`Total ingredient cost / Total mg = ${money3(result.costPerMg)}`}
+              formula={`Total ingredient cost / Total mg per pack = ${money3(result.avgIngCostPerPack)} / ${result.totalMgPerPack.toFixed(2)} = ${money3(result.costPerMg)}`}
+              meaning="Average cost per milligram of active ingredients across all ingredients and SKUs."
+              context={`Useful for comparing ingredient efficiency between product formulations. Lower is better.\nIf total mg is 0 (no ingredients), this shows $0.`}
             >
               <Card className="cursor-help">
                 <CardContent className="p-3">
@@ -402,7 +467,9 @@ export function ProductTab({
 
             <FormulaTooltip
               label="Cost / gram"
-              formula={`Cost/mg × 1000 = ${money3(result.costPerGram)}`}
+              formula={`Cost/mg × 1000 = ${money3(result.costPerMg)} × 1000 = ${money3(result.costPerGram)}`}
+              meaning="Average cost per gram of active ingredients."
+              context="Standard industry metric for comparing raw material costs. 1 gram = 1000 milligrams."
             >
               <Card className="cursor-help">
                 <CardContent className="p-3">
@@ -414,7 +481,9 @@ export function ProductTab({
 
             <FormulaTooltip
               label="Total Weight / Unit"
-              formula={`Sum of all ingredient weights per unit = ${state.unitSystem === 'mg' ? `${result.totalWeightPerUnit.toFixed(2)} mg` : `${toOz(result.totalWeightPerUnit).toFixed(4)} oz`}`}
+              formula={`Σ(ingredient mg per unit) = ${state.unitSystem === 'mg' ? `${result.totalWeightPerUnit.toFixed(2)} mg` : `${toOz(result.totalWeightPerUnit).toFixed(4)} oz`}`}
+              meaning="Sum of all ingredient weights in a single unit (one pill, capsule, or item)."
+              context={`Does not include packaging weight. Used to verify formula density and for shipping weight calculations.\nCurrent unit system: ${state.unitSystem}.`}
             >
               <Card className="cursor-help bg-primary/5">
                 <CardContent className="p-3">

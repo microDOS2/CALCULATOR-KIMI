@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Upload, AlertCircle, CheckCircle2, FileSpreadsheet } from "lucide-react";
 import type { Ingredient } from "@/types/calculator";
 import { MG_PER_OZ } from "@/lib/calculator";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
 import { detectDelimiter, splitLine } from "@/lib/csvParser";
 
 interface CsvImportSectionProps {
@@ -91,7 +91,7 @@ export function CsvImportSection({ existingIngredients, unitSystem, setIngredien
           CSV Bulk Import
           <span className="bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider">Tool</span>
           <InfoTooltip
-            text="Paste a CSV spreadsheet to bulk-import ingredients in seconds. Supports: name, mgPerUnit, costPerMg, supplierPaymentDays columns. Import 20+ ingredients at once instead of entering them one by one."
+            text="Paste a CSV spreadsheet to bulk-import ingredients in seconds. Supports: name, mgPerUnit, costPerMg, supplierPaymentDays columns. Import 20+ ingredients at once instead of entering them one by one. Existing ingredients are preserved — new ones are appended."
             label="CSV Import"
           />
         </CardTitle>
@@ -99,7 +99,37 @@ export function CsvImportSection({ existingIngredients, unitSystem, setIngredien
       <CardContent className="space-y-3 pt-0">
         <p className="text-xs text-muted-foreground">
           Paste CSV with columns:{" "}
-          <code className="bg-muted px-1 rounded font-mono">name, mgPerUnit, costPerMg, supplierPaymentDays</code>
+          <code className="bg-muted px-1 rounded font-mono">name</code>
+          <FieldHelp
+            label="Column: name"
+            meaning="The ingredient's descriptive name."
+            context="Required. Used for display and identification. Should be unique enough to distinguish ingredients."
+            example="Vitamin C, Zinc (Elemental), Magnesium Glycinate"
+          />
+          {", "}
+          <code className="bg-muted px-1 rounded font-mono">mgPerUnit</code>
+          <FieldHelp
+            label="Column: mgPerUnit"
+            meaning={`Amount of this ingredient per unit in ${unitSystem === 'mg' ? 'milligrams' : 'ounces'}.`}
+            context={`Required. Must be a positive number. In oz mode, values are converted using ${MG_PER_OZ.toFixed(2)} mg/oz. This drives total ingredient weight and cost calculations.`}
+            example="500, 25, 200"
+          />
+          {", "}
+          <code className="bg-muted px-1 rounded font-mono">costPerMg</code>
+          <FieldHelp
+            label="Column: costPerMg"
+            meaning={`Cost per ${unitSystem === 'mg' ? 'milligram' : 'ounce'} of this ingredient.`}
+            context={`Required. Must be a positive number. Typically very small (e.g., 0.0002). In oz mode, values are converted to per-mg. Multiplied by mgPerUnit and unitsPerPack to calculate total ingredient cost.`}
+            example="0.0002, 0.001, 0.00015"
+          />
+          {", "}
+          <code className="bg-muted px-1 rounded font-mono">supplierPaymentDays</code>
+          <FieldHelp
+            label="Column: supplierPaymentDays"
+            meaning="Days after delivery before supplier payment is due."
+            context="Optional. Defaults to 30 days if omitted. Used in cash flow timing calculations. Longer terms improve working capital."
+            example="30, 45, 60"
+          />
         </p>
         <Textarea
           className="text-xs font-mono h-28"
@@ -111,11 +141,23 @@ export function CsvImportSection({ existingIngredients, unitSystem, setIngredien
           <Button size="sm" variant="outline" onClick={handlePreview} disabled={!csvText.trim()}>
             <Upload className="h-3.5 w-3.5 mr-1" /> Preview
           </Button>
+          <FieldHelp
+            label="Preview Button"
+            meaning="Validate the CSV before importing."
+            context="Checks that all rows have valid data types, required columns are present, and numeric fields parse correctly. Shows errors per row. Disabled if the text area is empty."
+          />
           {importResult && (
             <Button size="sm" onClick={handleImport} disabled={importResult.valid.length === 0}>
               <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
               Import {importResult.valid.length} ingredient{importResult.valid.length !== 1 ? 's' : ''}
             </Button>
+          )}
+          {importResult && (
+            <FieldHelp
+              label="Import Button"
+              meaning="Append validated ingredients to your existing list."
+              context={`Will add ${importResult.valid.length} ingredient(s) to the current list. Does NOT replace or delete existing ingredients. Disabled if no valid rows were found.`}
+            />
           )}
         </div>
 

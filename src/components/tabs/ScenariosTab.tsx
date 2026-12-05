@@ -7,7 +7,8 @@ import {
 } from "@/components/ui/table";
 import { Trash2, Upload, Download, FileUp, AlertCircle, CheckCircle2 } from "lucide-react";
 import type { Scenario } from "@/types/calculator";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip } from "@/components/FormulaTooltip";
 
 interface ScenariosTabProps {
   scenarios: Scenario[];
@@ -81,15 +82,34 @@ export function ScenariosTab({ scenarios, onLoad, onDelete, onClear }: Scenarios
               <div className="flex items-center gap-2 flex-wrap">
                 <CardTitle className="text-base">
                   Saved Scenarios
-                  <span className={`ml-2 text-xs px-1.5 py-0.5 rounded font-medium ${scenarios.length >= 50 ? "bg-red-100 text-red-700" : scenarios.length >= 40 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
-                    {scenarios.length} / 50
-                  </span>
+                  <FormulaTooltip
+                    label="Scenario Count"
+                    formula={`${scenarios.length} saved / 50 max`}
+                    meaning="Each scenario is a complete snapshot of calculator state. The cap is 50 to protect browser localStorage limits."
+                    context={scenarios.length >= 50 ? "Limit reached — export or delete before saving new scenarios." : scenarios.length >= 40 ? "Approaching limit — consider exporting old scenarios." : "Plenty of room remaining."}
+                  >
+                    <span className={`ml-2 text-xs px-1.5 py-0.5 rounded font-medium cursor-help ${scenarios.length >= 50 ? "bg-red-100 text-red-700" : scenarios.length >= 40 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
+                      {scenarios.length} / 50
+                    </span>
+                  </FormulaTooltip>
                   <InfoTooltip text="Scenarios let you save a complete snapshot of your entire calculator configuration. Export as .channelcalc files to share or backup. Import .channelcalc files to restore a scenario from a file. Files are plain JSON — you can inspect them in any text editor." label="Scenarios" />
                 </CardTitle>
               </div>
               <div className="flex items-center gap-2">
-                <Input placeholder="Filter scenarios..." className="w-48 h-8" value={filter} onChange={(e) => setFilter(e.target.value)} />
-                <Button size="sm" variant="ghost" onClick={onClear}><Trash2 className="h-4 w-4 mr-1" /> Clear all</Button>
+                <div className="flex items-center gap-1">
+                  <Input placeholder="Filter scenarios..." className="w-48 h-8" value={filter} onChange={(e) => setFilter(e.target.value)} />
+                  <FieldHelp
+                    label="Filter"
+                    meaning="Narrows the scenario list to labels or notes containing your text. Case-insensitive."
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button size="sm" variant="ghost" onClick={onClear}><Trash2 className="h-4 w-4 mr-1" /> Clear all</Button>
+                  <FieldHelp
+                    label="Clear All"
+                    meaning="Permanently deletes ALL saved scenarios from browser storage. This cannot be undone. Export scenarios first if you want to keep them."
+                  />
+                </div>
               </div>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">Save complete calculator snapshots. Export as .channelcalc files. Import from files. Stored locally in your browser.</p>
@@ -126,18 +146,62 @@ export function ScenariosTab({ scenarios, onLoad, onDelete, onClear }: Scenarios
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Saved At</TableHead>
-                <TableHead>Label</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="text-xs">
+                  <span className="flex items-center gap-1">
+                    Saved At
+                    <FieldHelp label="Saved At" meaning="Local timestamp when this scenario snapshot was created." />
+                  </span>
+                </TableHead>
+                <TableHead className="text-xs">
+                  <span className="flex items-center gap-1">
+                    Label
+                    <FieldHelp label="Label" meaning="Human-readable name you gave this scenario. Used for filtering and identification." />
+                  </span>
+                </TableHead>
+                <TableHead className="text-xs">
+                  <span className="flex items-center gap-1">
+                    Notes
+                    <FieldHelp label="Notes" meaning="Optional free-form notes attached to the scenario. Great for documenting assumptions or decisions." />
+                  </span>
+                </TableHead>
+                <TableHead className="text-xs text-right">
+                  <span className="flex items-center justify-end gap-1">
+                    Actions
+                    <FieldHelp label="Actions" meaning="Load restores the scenario into the calculator. Export downloads a .channelcalc file. Delete removes the snapshot permanently." />
+                  </span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((scenario) => (
                 <TableRow key={scenario.id}>
-                  <TableCell className="text-muted-foreground text-sm">{scenario.savedAt}</TableCell>
-                  <TableCell className="font-medium">{scenario.label || "—"}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">{scenario.note || "—"}</TableCell>
+                  <TableCell className="text-muted-foreground text-sm">
+                    <FormulaTooltip
+                      label="Saved At"
+                      formula={scenario.savedAt}
+                      meaning="Exact save timestamp for this scenario snapshot."
+                    >
+                      <span className="cursor-help">{scenario.savedAt}</span>
+                    </FormulaTooltip>
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    <FormulaTooltip
+                      label="Scenario Label"
+                      formula={scenario.label || "—"}
+                      meaning="The name given to this scenario when it was saved."
+                    >
+                      <span className="cursor-help">{scenario.label || "—"}</span>
+                    </FormulaTooltip>
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
+                    <FormulaTooltip
+                      label="Notes"
+                      formula={scenario.note || "—"}
+                      meaning="Optional description or rationale for this scenario."
+                    >
+                      <span className="cursor-help">{scenario.note || "—"}</span>
+                    </FormulaTooltip>
+                  </TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" variant="outline" onClick={() => onLoad(scenario)} title="Restore this scenario"><Upload className="h-4 w-4 mr-1" /> Load</Button>
                     <Button size="sm" variant="ghost" className="text-slate-600 ml-1" onClick={() => handleExportFile(scenario)} title="Download as .channelcalc file"><Download className="h-4 w-4" /></Button>

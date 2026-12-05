@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { History, Search, Trash2, Filter } from "lucide-react";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip } from "@/components/FormulaTooltip";
 import type { CalculatorState } from "@/types/calculator";
 
 interface AuditLogTabProps {
@@ -129,29 +130,55 @@ export function AuditLogTab({ state, updateState }: AuditLogTabProps) {
         <CardContent className="pt-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="text-center">
-              <p className="text-2xl font-bold text-rose-700">{entryCount}</p>
+              <FormulaTooltip
+                label="Total Entries"
+                formula={`auditLog.length = ${entryCount}`}
+                meaning="Total number of tracked changes since the last clear or session start."
+                context="Each entry represents one meaningful state change (e.g., price update, SKU addition)."
+              >
+                <p className="text-2xl font-bold text-rose-700 cursor-help">{entryCount}</p>
+              </FormulaTooltip>
               <p className="text-xs text-muted-foreground">Total Entries</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-rose-700">
-                {new Set(state.auditLog.map((e) => e.category)).size}
-              </p>
+              <FormulaTooltip
+                label="Categories Touched"
+                formula={`unique(auditLog.category) = ${new Set(state.auditLog.map((e) => e.category)).size}`}
+                meaning="Number of distinct model areas that have been modified."
+                context="A higher count means broader exploration of the model."
+              >
+                <p className="text-2xl font-bold text-rose-700 cursor-help">
+                  {new Set(state.auditLog.map((e) => e.category)).size}
+                </p>
+              </FormulaTooltip>
               <p className="text-xs text-muted-foreground">Categories Touched</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-rose-700">
-                {state.auditLog.length > 0
-                  ? formatRelativeTime(Math.min(...state.auditLog.map((e) => e.timestamp)))
-                  : "—"}
-              </p>
+              <FormulaTooltip
+                label="First Change"
+                formula={state.auditLog.length > 0 ? formatTime(Math.min(...state.auditLog.map((e) => e.timestamp))) : "—"}
+                meaning="Timestamp of the earliest recorded change in this session."
+              >
+                <p className="text-2xl font-bold text-rose-700 cursor-help">
+                  {state.auditLog.length > 0
+                    ? formatRelativeTime(Math.min(...state.auditLog.map((e) => e.timestamp)))
+                    : "—"}
+                </p>
+              </FormulaTooltip>
               <p className="text-xs text-muted-foreground">First Change</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-rose-700">
-                {state.auditLog.length > 0
-                  ? formatRelativeTime(Math.max(...state.auditLog.map((e) => e.timestamp)))
-                  : "—"}
-              </p>
+              <FormulaTooltip
+                label="Latest Change"
+                formula={state.auditLog.length > 0 ? formatTime(Math.max(...state.auditLog.map((e) => e.timestamp))) : "—"}
+                meaning="Timestamp of the most recent recorded change."
+              >
+                <p className="text-2xl font-bold text-rose-700 cursor-help">
+                  {state.auditLog.length > 0
+                    ? formatRelativeTime(Math.max(...state.auditLog.map((e) => e.timestamp)))
+                    : "—"}
+                </p>
+              </FormulaTooltip>
               <p className="text-xs text-muted-foreground">Latest Change</p>
             </div>
           </div>
@@ -170,6 +197,10 @@ export function AuditLogTab({ state, updateState }: AuditLogTabProps) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="flex-1"
               />
+              <FieldHelp
+                label="Search"
+                meaning="Filters audit entries by matching text in field name, old value, new value, or category. Case-insensitive partial match."
+              />
             </div>
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -185,9 +216,9 @@ export function AuditLogTab({ state, updateState }: AuditLogTabProps) {
                   ))}
                 </SelectContent>
               </Select>
-              <InfoTooltip
-                text="Filter by category to focus on a specific area of your model. Combine with the search box to drill down to specific fields."
+              <FieldHelp
                 label="Category Filter"
+                meaning="Narrows the log to a single model area (e.g., Product, Shipping, Commissions). Combine with search for precise drilling."
               />
             </div>
           </div>
@@ -226,38 +257,95 @@ export function AuditLogTab({ state, updateState }: AuditLogTabProps) {
               <Table>
                 <TableHeader className="sticky top-0 bg-background z-10">
                   <TableRow>
-                    <TableHead className="text-xs w-[130px]">Time</TableHead>
-                    <TableHead className="text-xs w-[110px]">Category</TableHead>
-                    <TableHead className="text-xs">Field</TableHead>
-                    <TableHead className="text-xs w-[150px]">Old Value</TableHead>
-                    <TableHead className="text-xs w-[150px]">New Value</TableHead>
+                    <TableHead className="text-xs w-[130px]">
+                      <span className="flex items-center gap-1">
+                        Time
+                        <FieldHelp label="Time" meaning="When the change was recorded. Shows both absolute timestamp and relative time since the change." />
+                      </span>
+                    </TableHead>
+                    <TableHead className="text-xs w-[110px]">
+                      <span className="flex items-center gap-1">
+                        Category
+                        <FieldHelp label="Category" meaning="The model area affected by this change (Product, Shipping, Commissions, etc.)." />
+                      </span>
+                    </TableHead>
+                    <TableHead className="text-xs">
+                      <span className="flex items-center gap-1">
+                        Field
+                        <FieldHelp label="Field" meaning="The specific property or input that was modified." />
+                      </span>
+                    </TableHead>
+                    <TableHead className="text-xs w-[150px]">
+                      <span className="flex items-center gap-1">
+                        Old Value
+                        <FieldHelp label="Old Value" meaning="The value before the change was applied." />
+                      </span>
+                    </TableHead>
+                    <TableHead className="text-xs w-[150px]">
+                      <span className="flex items-center gap-1">
+                        New Value
+                        <FieldHelp label="New Value" meaning="The value after the change was applied." />
+                      </span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((entry) => (
                     <TableRow key={entry.id} className="group hover:bg-muted/50">
                       <TableCell className="text-xs tabular-nums text-muted-foreground py-2">
-                        <div>{formatTime(entry.timestamp)}</div>
-                        <div className="text-[10px] text-muted-foreground/60">
-                          {formatRelativeTime(entry.timestamp)}
-                        </div>
+                        <FormulaTooltip
+                          label="Timestamp"
+                          formula={formatTime(entry.timestamp)}
+                          meaning="Exact time this change was recorded."
+                        >
+                          <div className="cursor-help">
+                            <div>{formatTime(entry.timestamp)}</div>
+                            <div className="text-[10px] text-muted-foreground/60">
+                              {formatRelativeTime(entry.timestamp)}
+                            </div>
+                          </div>
+                        </FormulaTooltip>
                       </TableCell>
                       <TableCell className="py-2">
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] font-medium ${categoryColors[entry.category] || "bg-gray-100 text-gray-700"}`}
+                        <FormulaTooltip
+                          label="Category"
+                          formula={entry.category}
+                          meaning={`This change affected the ${entry.category} area of the model.`}
                         >
-                          {entry.category}
-                        </Badge>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-medium cursor-help ${categoryColors[entry.category] || "bg-gray-100 text-gray-700"}`}
+                          >
+                            {entry.category}
+                          </Badge>
+                        </FormulaTooltip>
                       </TableCell>
                       <TableCell className="text-xs font-medium py-2 max-w-[200px] truncate" title={entry.field}>
-                        {entry.field}
+                        <FormulaTooltip
+                          label="Field"
+                          formula={entry.field}
+                          meaning={`The property path: ${entry.path}`}
+                        >
+                          <span className="cursor-help">{entry.field}</span>
+                        </FormulaTooltip>
                       </TableCell>
                       <TableCell className="text-xs text-red-600/80 py-2 max-w-[150px] truncate" title={entry.oldValue}>
-                        {entry.oldValue}
+                        <FormulaTooltip
+                          label="Old Value"
+                          formula={entry.oldValue || "—"}
+                          meaning="Value before this change."
+                        >
+                          <span className="cursor-help">{entry.oldValue}</span>
+                        </FormulaTooltip>
                       </TableCell>
                       <TableCell className="text-xs text-green-600/80 font-medium py-2 max-w-[150px] truncate" title={entry.newValue}>
-                        {entry.newValue}
+                        <FormulaTooltip
+                          label="New Value"
+                          formula={entry.newValue || "—"}
+                          meaning="Value after this change."
+                        >
+                          <span className="cursor-help">{entry.newValue}</span>
+                        </FormulaTooltip>
                       </TableCell>
                     </TableRow>
                   ))}

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip, FormulaBadge } from "@/components/FormulaTooltip";
 import { ArrowRight, ArrowDown, Layers, ShoppingCart, Truck, Building2, Users, DollarSign, TrendingUp, Package, ToggleLeft, BarChart3, Megaphone, FileInput, FileOutput } from "lucide-react";
 
 type NodeId = string;
@@ -17,7 +18,9 @@ interface FlowNode {
   description: string;
   inputs: string[];
   outputs: string[];
-  formula?: string;
+  formula?: React.ReactNode;
+  meaning?: string;
+  context?: React.ReactNode;
 }
 
 const nodes: FlowNode[] = [
@@ -32,6 +35,8 @@ const nodes: FlowNode[] = [
     inputs: [],
     outputs: ["cogs"],
     formula: "COGS = Ingredients + Packaging",
+    meaning: "Product configuration is the foundation of the model.",
+    context: "SKUs define units per pack, retail price, and channel mix. Ingredients and packaging determine the cost to produce each pack.",
   },
   {
     id: "cogs",
@@ -43,7 +48,9 @@ const nodes: FlowNode[] = [
     description: "Cost to produce one pack",
     inputs: ["product"],
     outputs: ["channels", "cashflow"],
-    formula: "COGS/Pack = Ingredient Cost + Packaging Cost",
+    formula: <>COGS/Pack = Ingredient Cost + Packaging Cost{"\n"}Ingredient Cost = Σ(mgPerUnit × costPerMg × unitsPerPack){"\n"}Packaging Cost = Σ(costPerUnit × unitsPerPack / unitsPerLayer)</>,
+    meaning: "The direct cost to manufacture one unit before any channel, shipping, or overhead costs.",
+    context: "Lower COGS means higher margins. Compare against retail price to ensure healthy gross profit.",
   },
   {
     id: "channels",
@@ -55,7 +62,9 @@ const nodes: FlowNode[] = [
     description: "Toggle R/W/D on/off. Set prices",
     inputs: ["cogs"],
     outputs: ["shipping", "overhead", "commissions", "affiliates", "marketing", "overrides", "cashflow"],
-    formula: "Revenue = Price x Volume per channel",
+    formula: <>Revenue = Price × Volume per channel{"\n"}Wholesale Price = Retail × (1 - wDisc%){"\n"}Distributor Price = Wholesale × (1 - dDisc%)</>,
+    meaning: "Sales channels determine how products reach customers and at what price.",
+    context: "Each channel has its own price, volume mix, and associated costs. Disabling a channel removes its revenue and costs from the model.",
   },
   {
     id: "shipping",
@@ -67,7 +76,9 @@ const nodes: FlowNode[] = [
     description: "Per-channel carrier costs ($/pack) + employees + materials",
     inputs: ["channels"],
     outputs: ["cashflow"],
-    formula: "Ship Cost = Carrier $/pack x Volume + Personnel + Materials + Per-Pack Bonus",
+    formula: <>Ship Cost = Carrier $/pack × Volume + Personnel + Materials + Per-Pack Bonus{"\n"}Retail: weight-based brackets or flat rate{"\n"}Wholesale/Distributor: flat rate per pack</>,
+    meaning: "Fulfillment and logistics costs per pack shipped.",
+    context: "Shipping is a variable cost that scales with volume. Retail uses weight-based or flat rates; B2B channels use negotiated flat rates.",
   },
   {
     id: "overhead",
@@ -79,7 +90,9 @@ const nodes: FlowNode[] = [
     description: "Fixed costs allocated per channel",
     inputs: ["channels"],
     outputs: ["cashflow"],
-    formula: "OH/Pack = Total OH / Volume on channels carrying OH",
+    formula: <>OH/Pack = Total OH / Volume on channels carrying OH{"\n"}Allocated only to channels where OH toggle is enabled</>,
+    meaning: "Fixed monthly costs (rent, software, insurance) spread across active channels.",
+    context: "Overhead is allocated proportionally to channel volume. If no channel carries overhead, per-pack OH is zero.",
   },
   {
     id: "commissions",
@@ -91,7 +104,9 @@ const nodes: FlowNode[] = [
     description: "B2B sales team (internal)",
     inputs: ["channels"],
     outputs: ["cashflow"],
-    formula: "Commission = % of Gross Rev (B2B channels only)",
+    formula: <>Commission = % of Gross Rev (B2B channels only) + Base Salary + Bonuses{"\n"}Hierarchy: Salesperson → RSM → VP → President</>,
+    meaning: "Internal sales team compensation including base salary, overrides, and performance bonuses.",
+    context: "Commissions are calculated on gross revenue or per-pack basis. Bonuses trigger when performance thresholds are met.",
   },
   {
     id: "affiliates",
@@ -103,7 +118,9 @@ const nodes: FlowNode[] = [
     description: "B2C referral partners (external)",
     inputs: ["channels"],
     outputs: ["cashflow"],
-    formula: "Affiliate Commission = % of Retail Revenue",
+    formula: <>Affiliate Commission = % of Retail Revenue (or flat per pack/order){"\n"}Net Profit = Affiliate Revenue - COGS - Shipping - Commission</>,
+    meaning: "External referral partner compensation for driving retail sales.",
+    context: "Affiliates sell at retail price. Commission can be percentage-based or flat. Cookie duration and attribution model affect credit assignment.",
   },
   {
     id: "marketing",
@@ -115,7 +132,9 @@ const nodes: FlowNode[] = [
     description: "Marketing employees (salary or hourly) + per-channel expenditures",
     inputs: ["channels"],
     outputs: ["cashflow"],
-    formula: "Marketing = Employee Costs + Channel-Tied Ad Spend (Digital, Trade Shows, PR, Influencer)",
+    formula: <>Marketing = Employee Costs + Channel-Tied Ad Spend{"\n"}Employee = salary or hourlyRate × hoursPerWeek × 52/12{"\n"}Expenses = Digital Ads + Trade Shows + Content + PR + Influencer</>,
+    meaning: "All marketing labor and advertising spend.",
+    context: "Marketing costs include both fixed (salaries) and variable (ad spend) components. Some expenses are tied to specific channels.",
   },
   {
     id: "overrides",
@@ -127,7 +146,9 @@ const nodes: FlowNode[] = [
     description: "Named individuals on any channel",
     inputs: ["channels"],
     outputs: ["cashflow"],
-    formula: "Override = % of Revenue (any channel)",
+    formula: <>Override = % of Revenue (gross or net basis){"\n"}Net basis = Revenue - COGS for the affected channels</>,
+    meaning: "Special commission payments to named individuals on selected channels.",
+    context: "Overrides are distinct from the standard commission hierarchy. They can apply to any channel including affiliate.",
   },
   {
     id: "cashflow",
@@ -139,7 +160,9 @@ const nodes: FlowNode[] = [
     description: "12-month in/out projection",
     inputs: ["channels", "shipping", "overhead", "commissions", "affiliates", "marketing", "overrides"],
     outputs: ["dashboard"],
-    formula: "Net Cash = Cash In - Cash Out (COGS + OH + Ship + Comm + Mktg + Overrides)",
+    formula: <>Net Cash = Cash In - Cash Out{"\n"}Cash In = Revenue Collected + Subscription Revenue{"\n"}Cash Out = COGS + OH + Ship + Comm + Mktg + Overrides + Debt + CapEx</>,
+    meaning: "Monthly projection of cash receipts and disbursements over 12 months.",
+    context: "Cash flow timing matters: revenue is collected after customer payment terms; COGS is paid after inventory lead time + supplier terms.",
   },
   {
     id: "dashboard",
@@ -151,7 +174,9 @@ const nodes: FlowNode[] = [
     description: "KPIs, sanity checks, audit trail",
     inputs: ["cashflow"],
     outputs: ["export"],
-    formula: "Blended Margin, Break-Even, Operating Profit per channel",
+    formula: <>Blended Margin = Blended GP / Blended Revenue{"\n"}Break-Even = Fixed Costs / Contribution per Pack{"\n"}Operating Profit = GP - Overhead - Shipping</>,
+    meaning: "Executive summary of key performance indicators and validation checks.",
+    context: "The dashboard aggregates all model outputs into actionable metrics. Sanity checks flag values outside industry benchmarks.",
   },
   {
     id: "import",
@@ -164,6 +189,8 @@ const nodes: FlowNode[] = [
     inputs: [],
     outputs: ["product", "marketing", "shipping"],
     formula: "Paste or upload .csv/.txt → validate → preview → import into target tab",
+    meaning: "Rapid data entry by importing structured CSV files.",
+    context: "Import supports product ingredients, marketing team/expenses, and shipping team/materials. All imports are validated before application.",
   },
   {
     id: "export",
@@ -176,6 +203,8 @@ const nodes: FlowNode[] = [
     inputs: ["dashboard"],
     outputs: [],
     formula: "Full model state → .channelcalc / CSV / PDF / Excel",
+    meaning: "Download model data in multiple formats for sharing or archiving.",
+    context: "Scenario files preserve the complete model state. CSV exports raw tables. PDF generates a summary one-pager. Excel creates a multi-sheet workbook.",
   },
 ];
 
@@ -215,7 +244,7 @@ export function DependencyFlowChart() {
     <Card className="min-w-0 shadow-md">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <CardTitle className="text-sm flex items-center gap-2">
+          <CardTitle className="text-sm flex items-center gap-2 flex-wrap">
             <ToggleLeft className="h-4 w-4 text-sky-500" />
             Model Interdependency Flow
             <InfoTooltip
@@ -227,6 +256,11 @@ export function DependencyFlowChart() {
             <Label className="text-xs text-muted-foreground cursor-pointer flex items-center gap-1.5">
               <Switch checked={horizontal} onCheckedChange={setHorizontal} className="scale-75" />
               {horizontal ? "Horizontal View" : "Vertical View"}
+              <FieldHelp
+                label="Layout Toggle"
+                meaning="Switch between horizontal and vertical flow chart layouts."
+                context="Horizontal view is better for wide screens. Vertical view stacks nodes top-to-bottom for mobile and narrow viewports."
+              />
             </Label>
           </div>
         </div>
@@ -305,12 +339,22 @@ export function DependencyFlowChart() {
             <div className="flex items-center gap-2">
               <activeNode.icon className={`h-4 w-4 ${activeNode.color}`} />
               <span className="font-semibold">{activeNode.label}</span>
+              {activeNode.formula && (
+                <FormulaBadge
+                  formula={activeNode.formula}
+                  label={activeNode.label}
+                  meaning={activeNode.meaning}
+                  context={activeNode.context}
+                />
+              )}
             </div>
             <p className="text-xs text-muted-foreground">{activeNode.description}</p>
             {activeNode.formula && (
-              <p className="text-xs font-mono text-primary bg-primary/10 rounded px-2 py-1">
-                {activeNode.formula}
-              </p>
+              <FormulaTooltip formula={activeNode.formula} label={activeNode.label} meaning={activeNode.meaning} context={activeNode.context}>
+                <p className="text-xs font-mono text-primary bg-primary/10 rounded px-2 py-1 cursor-help">
+                  {typeof activeNode.formula === "string" ? activeNode.formula : "ƒ View formula"}
+                </p>
+              </FormulaTooltip>
             )}
             {activeEdges.length > 0 && (
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground pt-1">
@@ -375,7 +419,17 @@ function renderNode(
     >
       <Icon className={`h-3.5 w-3.5 shrink-0 ${node.color}`} />
       <div className="min-w-0">
-        <p className={`text-[10px] font-semibold ${node.color} truncate`}>{node.label}</p>
+        <div className="flex items-center gap-0.5">
+          <p className={`text-[10px] font-semibold ${node.color} truncate`}>{node.label}</p>
+          {node.formula && (
+            <FormulaBadge
+              formula={node.formula}
+              label={node.label}
+              meaning={node.meaning}
+              context={node.context}
+            />
+          )}
+        </div>
         {!horizontal && <p className="text-[9px] text-muted-foreground truncate">{node.description}</p>}
       </div>
     </button>

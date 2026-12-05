@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormulaTooltip } from "@/components/FormulaTooltip";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
 import type { CalculatorState, CalculationResult } from "@/types/calculator";
 import { money3, pct } from "@/lib/calculator";
 import { Truck, Receipt, Globe, Package, AlertTriangle, Container, Info } from "lucide-react";
@@ -41,6 +41,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label={`${title} Price`}
         formula={priceFormula}
+        meaning={`The average selling price per pack through the ${title} channel.`}
+        context={`Used to calculate revenue, gross profit, and all downstream margins. If this channel has 0 packs in the order composition, the price is $0.`}
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">{priceLabel}</span>
@@ -51,6 +53,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label="Gross Margin %"
         formula={`GP / Price = ${money3(calc.gp)} / ${money3(calc.price)} = ${pct(calc.gm)}`}
+        meaning="Percentage of revenue remaining after subtracting direct costs (COGS) only."
+        context="Does not include overhead, shipping, taxes, or commissions. A key indicator of product-level profitability. If price is $0, margin is 0%."
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">Gross Margin %</span>
@@ -61,6 +65,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label="Revenue / Pack"
         formula={`Price per pack = ${money3(calc.price)}`}
+        meaning="Total revenue received per pack sold through this channel before any deductions."
+        context="Same as the channel price for a single pack. Used as the top-line in margin calculations."
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">Revenue / Pack</span>
@@ -71,6 +77,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label="Gross Profit / Pack"
         formula={`Revenue − COGS = ${money3(calc.price)} − ${money3(result.cogsPerPack)} = ${money3(calc.gp)}`}
+        meaning="Profit per pack before overhead, shipping, taxes, and commissions."
+        context="The contribution margin before fixed and variable operating costs. If COGS exceeds price, this is negative."
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">Gross Profit / Pack</span>
@@ -81,6 +89,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label="Operating Profit / Pack"
         formula={`GP − Overhead − Shipping = ${money3(calc.gp)} − ${money3(title === "Retail" ? result.ohPerPackR : title === "Wholesale" ? result.ohPerPackW : result.ohPerPackD)} − ${title === "Retail" ? money3(result.shipPerPack) : title === "Wholesale" ? money3(result.shippingPerPackW) : money3(result.shippingPerPackD)} = ${money3(calc.op)}`}
+        meaning="Profit per pack after deducting allocated overhead and per-channel shipping costs."
+        context="This is your true per-pack profit for this channel. Negative means the channel loses money on each pack. If a channel is not included in overhead allocation, its overhead per pack is $0."
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">Operating Profit / Pack</span>
@@ -91,6 +101,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label="Operating Margin %"
         formula={`OP / Price = ${money3(calc.op)} / ${money3(calc.price)} = ${pct(calc.om)}`}
+        meaning="Percentage of revenue remaining after all variable and allocated fixed costs."
+        context="The most comprehensive margin metric. Compare across channels to identify your most profitable path to market. If price is $0, margin is 0%."
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">Operating Margin %</span>
@@ -101,6 +113,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label="Cost / Unit"
         formula={`COGS / Units per Pack = ${money3(result.cogsPerPack)} / ${result.weightedUnitsPerPack.toFixed(1)} = ${money3(calc.costPerUnit)}`}
+        meaning="Average cost to produce one individual unit (pill, capsule, item)."
+        context="COGS divided by the weighted average units per pack across the order. Useful for unit economics and competitive benchmarking. If units per pack is 0, this is $0."
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">Cost / Unit</span>
@@ -111,6 +125,8 @@ const ChannelCard = ({
       <FormulaTooltip
         label="Profit / Unit"
         formula={`OP / Units per Pack = ${money3(calc.op)} / ${result.weightedUnitsPerPack.toFixed(1)} = ${money3(calc.profitPerUnit)}`}
+        meaning="Average operating profit per individual unit after all costs."
+        context="Operating profit divided by weighted average units per pack. Shows how much each individual item contributes to your bottom line."
       >
         <div className="flex justify-between items-center cursor-help">
           <span className="text-sm text-muted-foreground">Profit / Unit</span>
@@ -170,18 +186,33 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
             <Label className="flex items-center gap-2 text-sm cursor-pointer">
               <Checkbox checked={state.includeR} onCheckedChange={(v) => updateState({ includeR: !!v })} aria-label="Include Retail channel" />
               Include Retail
+              <FieldHelp
+                label="Include Retail Channel"
+                meaning="Direct-to-consumer sales at the full retail price you set."
+                context="When enabled, retail revenue and profit are included in blended calculations, break-even, and PO analysis. When disabled, retail packs = 0 and all retail-dependent metrics are $0."
+              />
             </Label>
             )}
             {showWholesale && (
             <Label className="flex items-center gap-2 text-sm cursor-pointer">
               <Checkbox checked={state.includeW} onCheckedChange={(v) => updateState({ includeW: !!v })} aria-label="Include Wholesale channel" />
               Include Wholesale
+              <FieldHelp
+                label="Include Wholesale Channel"
+                meaning="Sales to retailers at a discount from your retail price."
+                context="Wholesale price = Retail × (1 − Wholesale Discount%). Enables wholesale profit, shipping, and overhead allocation. If disabled, wholesale packs and revenue are $0."
+              />
             </Label>
             )}
             {showDistributor && (
             <Label className="flex items-center gap-2 text-sm cursor-pointer">
               <Checkbox checked={state.includeD} onCheckedChange={(v) => updateState({ includeD: !!v })} aria-label="Include Distributor channel" />
               Include Distributor
+              <FieldHelp
+                label="Include Distributor Channel"
+                meaning="Sales through a distribution middleman at a deeper discount."
+                context="Distributor price = Wholesale × (1 − Distributor Discount%). Enables distributor profit, import duty, shipping, and overhead allocation. If disabled, distributor packs and revenue are $0."
+              />
             </Label>
             )}
           </div>
@@ -199,7 +230,7 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <div className="flex items-center gap-2">
                     <Checkbox checked={state.includeShip} onCheckedChange={(v) => updateState({ includeShip: !!v })} aria-label="Include shipping in COGS" />
                     <span className="text-sm">Include shipping in COGS</span>
-                    <InfoTooltip text="Master toggle: when enabled, shipping cost is subtracted from gross profit for all channels. Each channel has its own shipping cost — set in the Per-Channel Shipping card below." label="Include Shipping" />
+                    <InfoTooltip text="Master toggle: when enabled, shipping cost is subtracted from gross profit for all channels. Each channel has its own shipping cost — set in the Per-Channel Shipping card below. If disabled, all shipping costs are $0 for margin calculations." label="Include Shipping" />
                   </div>
                 </div>
               }
@@ -225,11 +256,16 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <Package className="h-3.5 w-3.5 text-indigo-500" />
-                      <Label htmlFor="ship-retail" className="text-xs font-medium text-indigo-700">Retail (Consumer Parcel)</Label>
-                      <InfoTooltip
-                        text="Cost per PACK shipped to a consumer. Example: UPS charges $12.50 to deliver a box of 5 packs to a customer's door = $2.50/pack. NOT $12.50 (that's per shipment). The pack is what the customer buys — divide your total shipping invoice by the number of packs in the shipment."
-                        label="Retail Shipping Cost"
-                      />
+                      <Label htmlFor="ship-retail" className="text-xs font-medium text-indigo-700">
+                        Retail (Consumer Parcel)
+                        <FieldHelp
+                          label="Retail Shipping Cost per Pack"
+                          meaning="Cost to ship one pack to an end consumer."
+                          formula={`Current: ${money3(state.shippingPerPack)}/pack\nIf weight-based table is enabled, this flat rate is replaced by the table lookup: ${money3(result.shipPerPack)}`}
+                          context="NOT per shipment — divide your total shipping invoice by packs in the shipment. Example: UPS $12.50 for 5 packs = $2.50/pack. Disabled when weight-based shipping table is active. Clamped to non-negative."
+                          example="$2.50/pack for standard parcel shipping."
+                        />
+                      </Label>
                     </div>
                     <p className="text-[10px] text-muted-foreground">Individual packages to end consumers</p>
                     <Input
@@ -252,11 +288,16 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <Container className="h-3.5 w-3.5 text-teal-500" />
-                      <Label htmlFor="ship-wholesale" className="text-xs font-medium text-teal-700">Wholesale (Pallet/Freight)</Label>
-                      <InfoTooltip
-                        text="Cost per PACK shipped to wholesale buyers. Example: a pallet costs $350 to ship to a retailer and holds 144 packs = $2.43/pack ($350 / 144). NOT $350 — that's per pallet. You MUST calculate this yourself because pallet sizes, freight rates, and pack counts vary by product and carrier. No default is provided."
-                        label="Wholesale Shipping Cost"
-                      />
+                      <Label htmlFor="ship-wholesale" className="text-xs font-medium text-teal-700">
+                        Wholesale (Pallet/Freight)
+                        <FieldHelp
+                          label="Wholesale Shipping Cost per Pack"
+                          meaning="Cost to ship one pack to a wholesale buyer."
+                          formula={`Current: ${money3(state.shippingPerPackW)}/pack\nWholesale operating profit = GP − overhead − ${money3(result.shippingPerPackW)}`}
+                          context="NOT per pallet — divide pallet freight cost by packs per pallet. Example: $350 pallet / 144 packs = $2.43/pack. No default is provided; you must calculate this from your freight contracts. Clamped to non-negative."
+                          example="$2.43/pack for LTL freight to retailers."
+                        />
+                      </Label>
                     </div>
                     <p className="text-[10px] text-muted-foreground">Pallets or large boxes to retailers</p>
                     <Input
@@ -280,11 +321,16 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <Container className="h-3.5 w-3.5 text-teal-700" />
-                      <Label htmlFor="ship-distributor" className="text-xs font-medium text-teal-800">Distributor (Freight/LTL)</Label>
-                      <InfoTooltip
-                        text="Cost per PACK shipped to distribution centers. Example: an LTL freight shipment costs $850 to a regional DC and holds 500 packs = $1.70/pack ($850 / 500). NOT $850 — that's per freight shipment. Distributor logistics often involve full truckloads, containers, or intermodal rail. You MUST calculate this yourself based on your actual freight contracts. No default is provided."
-                        label="Distributor Shipping Cost"
-                      />
+                      <Label htmlFor="ship-distributor" className="text-xs font-medium text-teal-800">
+                        Distributor (Freight/LTL)
+                        <FieldHelp
+                          label="Distributor Shipping Cost per Pack"
+                          meaning="Cost to ship one pack to a distribution center."
+                          formula={`Current: ${money3(state.shippingPerPackD)}/pack\nDistributor operating profit = GP − overhead − ${money3(result.shippingPerPackD)}`}
+                          context="NOT per freight shipment — divide total freight by packs in the shipment. Example: $850 LTL / 500 packs = $1.70/pack. Distributor logistics often involve full truckloads or containers. No default provided. Clamped to non-negative."
+                          example="$1.70/pack for regional DC freight."
+                        />
+                      </Label>
                     </div>
                     <p className="text-[10px] text-muted-foreground">Freight to distribution centers</p>
                     <Input
@@ -306,18 +352,25 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                 </div>
 
                 {/* Summary bar */}
-                <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground bg-primary/5 rounded p-2 mt-2">
-                  <span className="font-medium">Effective shipping:</span>
-                  <span>Retail: {money3(result.shipPerPack)}</span>
-                  <span>Wholesale: {money3(result.shippingPerPackW)}</span>
-                  <span>Distributor: {money3(result.shippingPerPackD)}</span>
-                  {state.includeShip && (state.shippingPerPackW === 0 || state.shippingPerPackD === 0) && (
-                    <span className="text-amber-600 font-medium flex items-center gap-1">
-                      <AlertTriangle className="h-3 w-3" />
-                      W/D shipping costs are $0 — set values above for accurate margins
-                    </span>
-                  )}
-                </div>
+                <FormulaTooltip
+                  label="Effective Shipping Costs Summary"
+                  formula={`Retail: ${money3(result.shipPerPack)} (weight table: ${state.useShippingRateTable ? 'active' : 'inactive'})\nWholesale: ${money3(result.shippingPerPackW)}\nDistributor: ${money3(result.shippingPerPackD)}\nBlended: ${money3(result.bopp > 0 ? result.bgpp - result.bopp - result.ohPerPack : 0)}`}
+                  meaning="Current per-pack shipping costs applied to each channel."
+                  context="Retail uses the weight-based table when enabled, otherwise the flat rate. Wholesale and distributor always use their flat rates. These values feed into operating profit calculations."
+                >
+                  <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground bg-primary/5 rounded p-2 mt-2 cursor-help">
+                    <span className="font-medium">Effective shipping:</span>
+                    <span>Retail: {money3(result.shipPerPack)}</span>
+                    <span>Wholesale: {money3(result.shippingPerPackW)}</span>
+                    <span>Distributor: {money3(result.shippingPerPackD)}</span>
+                    {state.includeShip && (state.shippingPerPackW === 0 || state.shippingPerPackD === 0) && (
+                      <span className="text-amber-600 font-medium flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" />
+                        W/D shipping costs are $0 — set values above for accurate margins
+                      </span>
+                    )}
+                  </div>
+                </FormulaTooltip>
               </CardContent>
             </Card>
           )}
@@ -331,7 +384,16 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="space-y-1">
-                    <Label htmlFor="w-discount" className="text-xs text-muted-foreground">Wholesale Discount %</Label>
+                    <Label htmlFor="w-discount" className="text-xs text-muted-foreground">
+                      Wholesale Discount %
+                      <FieldHelp
+                        label="Wholesale Discount %"
+                        meaning="The percentage discount off retail price given to wholesale buyers."
+                        formula={`Wholesale Price = Retail × (1 − Discount%)\nCurrent: ${money3(result.retail.price)} × (1 − ${state.wDisc}%) = ${money3(result.wholesale.price)}`}
+                        context="Also known as 'keystone' at 50% (wholesale = 50% of retail). Clamped 0–100%. A 100% discount means $0 wholesale price and zero revenue."
+                        example="50% = keystone pricing. 40% = typical wholesale margin."
+                      />
+                    </Label>
                     <Input id="w-discount" type="number" min="0" max="100" step="0.01" inputMode="decimal" className="h-7"
                       value={state.wDisc}
                       onChange={(e) => updateState({ wDisc: Math.min(100, Math.max(0, Number(e.target.value))) })} />
@@ -340,6 +402,8 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <FormulaTooltip
                     label="Retailer Profit / Pack"
                     formula={`Retail Price − Wholesale Price = ${money3(result.retail.price)} − ${money3(result.wholesale.price)} = ${money3(result.retailerProfit)}`}
+                    meaning="The gross profit a retailer makes per pack when buying at wholesale and selling at retail."
+                    context="Shows how much margin your retail partners have. If too low, retailers may not stock your product. This is not your profit — it's the retailer's markup."
                   >
                     <div className="flex justify-between items-center cursor-help">
                       <span className="text-sm text-muted-foreground">Retailer Profit / Pack</span>
@@ -359,7 +423,16 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
               extra={
                 <div className="pt-2 space-y-2 border-t">
                   <div className="space-y-1">
-                    <Label htmlFor="d-discount" className="text-xs text-muted-foreground">Distributor Discount %</Label>
+                    <Label htmlFor="d-discount" className="text-xs text-muted-foreground">
+                      Distributor Discount %
+                      <FieldHelp
+                        label="Distributor Discount %"
+                        meaning="The percentage discount off wholesale price given to distributors."
+                        formula={`Distributor Price = Wholesale × (1 − Discount%)\nCurrent: ${money3(result.wholesale.price)} × (1 − ${state.dDisc}%) = ${money3(result.distributor.price)}`}
+                        context="Applied after the wholesale discount, creating a double-discount cascade from retail. Clamped 0–100%. A 100% discount means $0 distributor price."
+                        example="30% distributor discount on top of 40% wholesale = 58% off retail."
+                      />
+                    </Label>
                     <Input id="d-discount" type="number" min="0" max="100" step="0.01" inputMode="decimal" className="h-7"
                       value={state.dDisc}
                       onChange={(e) => updateState({ dDisc: Math.min(100, Math.max(0, Number(e.target.value))) })} />
@@ -367,6 +440,8 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <FormulaTooltip
                     label="Distributor Profit / Pack"
                     formula={`Wholesale Price − Distributor Price = ${money3(result.wholesale.price)} − ${money3(result.distributor.price)} = ${money3(result.distProfit)}`}
+                    meaning="The gross profit a distributor makes per pack when buying at distributor price and selling at wholesale."
+                    context="Shows the distributor's margin. If too low, distributors won't carry your product. This is the middleman's markup, not your profit."
                   >
                     <div className="flex justify-between items-center cursor-help">
                       <span className="text-sm text-muted-foreground">Distributor Profit / Pack</span>
@@ -375,7 +450,16 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   </FormulaTooltip>
                   {/* Import Duty */}
                   <div className="space-y-1 pt-1">
-                    <Label htmlFor="d-import-duty" className="text-xs text-muted-foreground">Import Duty %</Label>
+                    <Label htmlFor="d-import-duty" className="text-xs text-muted-foreground">
+                      Import Duty %
+                      <FieldHelp
+                        label="Distributor Import Duty %"
+                        meaning="Regulatory import duty rate applied to the distributor's cost basis."
+                        formula={`Import Duty = Distributor Price × Duty% = ${money3(result.distributor.price)} × ${state.distributorImportDutyRate}% = ${money3(result.distributorImportDuty)}\nTotal Distributor Cost = COGS + Duty = ${money3(result.distributorCostWithDuty)}`}
+                        context="A regulatory cost borne by the distributor, shown as a separate line item. Applied to the distributor price (not COGS). If 0%, no duty is charged. Clamped to non-negative."
+                        example="5% import duty on a $20 distributor price = $1.00 duty."
+                      />
+                    </Label>
                     <div className="flex items-center gap-2">
                       <Input id="d-import-duty" type="number" step="0.01" inputMode="decimal" className="w-20 h-7"
                         value={state.distributorImportDutyRate}
@@ -421,7 +505,14 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     onCheckedChange={(v) => updateState({ useShippingRateTable: !!v })}
                     aria-label="Enable retail weight-based shipping rates"
                   />
-                  <span className="text-sm font-medium">Enable retail weight-based rates</span>
+                  <span className="text-sm font-medium">
+                    Enable retail weight-based rates
+                    <FieldHelp
+                      label="Enable Weight-Based Rates"
+                      meaning="Replace the flat retail shipping rate with a tiered lookup based on total package weight."
+                      context="When ON: retail shipping = lookup(total weight in grams) from the bracket table below. The flat retail rate is ignored. Wholesale and distributor still use their flat rates. When OFF: retail shipping = the flat rate set above."
+                    />
+                  </span>
                 </div>
                 {state.useShippingRateTable && (
                   <>
@@ -437,29 +528,53 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                     <div className="space-y-1.5">
                       {state.shippingRateBrackets.map((bracket, idx) => (
                         <div key={idx} className="flex items-center gap-2">
-                          <Input
-                            id={`ship-bracket-weight-${idx}`}
-                            type="number" step="1" inputMode="decimal" className="w-20 h-7 text-xs"
-                            value={bracket.maxWeightGrams}
-                            onChange={(e) => {
-                              const newBrackets = [...state.shippingRateBrackets];
-                              newBrackets[idx] = { ...bracket, maxWeightGrams: Math.max(1, Number(e.target.value)) };
-                              updateState({ shippingRateBrackets: newBrackets });
-                            }}
-                            aria-label={`Shipping bracket ${idx + 1} maximum weight in grams`}
-                          />
+                          <div className="space-y-0.5">
+                            <Label htmlFor={`ship-bracket-weight-${idx}`} className="text-[10px] text-muted-foreground sr-only">
+                              Max Weight (g)
+                              <FieldHelp
+                                label={`Bracket ${idx + 1} Max Weight`}
+                                meaning={`Maximum package weight in grams for this shipping bracket. Packages up to this weight qualify for this rate.`}
+                                formula={`If total weight ≤ ${bracket.maxWeightGrams}g, cost = ${money3(bracket.cost)}\nSorted ascending; first matching bracket wins.`}
+                                context="Total weight = ingredient weight + packaging weight in grams. If your pack exceeds all brackets, the highest bracket's rate is used (with a warning)."
+                                example="500g max for first-class mail, 1000g for priority."
+                              />
+                            </Label>
+                            <Input
+                              id={`ship-bracket-weight-${idx}`}
+                              type="number" step="1" inputMode="decimal" className="w-20 h-7 text-xs"
+                              value={bracket.maxWeightGrams}
+                              onChange={(e) => {
+                                const newBrackets = [...state.shippingRateBrackets];
+                                newBrackets[idx] = { ...bracket, maxWeightGrams: Math.max(1, Number(e.target.value)) };
+                                updateState({ shippingRateBrackets: newBrackets });
+                              }}
+                              aria-label={`Shipping bracket ${idx + 1} maximum weight in grams`}
+                            />
+                          </div>
                           <span className="text-xs text-muted-foreground">g =</span>
-                          <Input
-                            id={`ship-bracket-cost-${idx}`}
-                            type="number" step="0.01" inputMode="decimal" className="w-16 h-7 text-xs"
-                            value={bracket.cost}
-                            onChange={(e) => {
-                              const newBrackets = [...state.shippingRateBrackets];
-                              newBrackets[idx] = { ...bracket, cost: Math.max(0, Number(e.target.value)) };
-                              updateState({ shippingRateBrackets: newBrackets });
-                            }}
-                            aria-label={`Shipping bracket ${idx + 1} cost in dollars`}
-                          />
+                          <div className="space-y-0.5">
+                            <Label htmlFor={`ship-bracket-cost-${idx}`} className="text-[10px] text-muted-foreground sr-only">
+                              Cost ($)
+                              <FieldHelp
+                                label={`Bracket ${idx + 1} Shipping Cost`}
+                                meaning={`The shipping cost per pack for packages up to the max weight of this bracket.`}
+                                formula={`Weight ≤ ${bracket.maxWeightGrams}g → $${money3(bracket.cost)}/pack`}
+                                context="This is the per-pack rate, not per shipment. Higher weight brackets should generally have higher costs to reflect carrier pricing. Clamped to non-negative."
+                                example="$5.00 for packages up to 500g, $8.00 up to 1000g."
+                              />
+                            </Label>
+                            <Input
+                              id={`ship-bracket-cost-${idx}`}
+                              type="number" step="0.01" inputMode="decimal" className="w-16 h-7 text-xs"
+                              value={bracket.cost}
+                              onChange={(e) => {
+                                const newBrackets = [...state.shippingRateBrackets];
+                                newBrackets[idx] = { ...bracket, cost: Math.max(0, Number(e.target.value)) };
+                                updateState({ shippingRateBrackets: newBrackets });
+                              }}
+                              aria-label={`Shipping bracket ${idx + 1} cost in dollars`}
+                            />
+                          </div>
                           <span className="text-xs text-muted-foreground">$</span>
                           <Button
                             size="sm"
@@ -514,7 +629,13 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <Label htmlFor="retail-sales-tax" className="text-xs font-medium flex items-center gap-1">
                     <Receipt className="h-3.5 w-3.5 text-muted-foreground" />
                     Retail Sales Tax %
-                    <InfoTooltip text="Sales tax rate applied to retail price. Shown separately so the customer sees the true cost. Example: 8.25% tax on $57.50 = $4.74, customer pays $62.24." label="Sales Tax" />
+                    <FieldHelp
+                      label="Retail Sales Tax %"
+                      meaning="The sales tax rate applied to the retail price for end consumers."
+                      formula={`Tax Amount = Retail Price × Tax% = ${money3(result.retail.price)} × ${state.retailSalesTaxRate}% = ${money3(result.retailTaxAmount)}\nCustomer Pays = Retail + Tax = ${money3(result.retailPriceWithTax)}`}
+                      context="Shown as a separate line item so customers see the true total. The tax is collected by you and remitted to the government — it is not your revenue. Clamped to non-negative. If 0%, no tax is applied."
+                      example="8.25% tax on $57.50 = $4.74 tax. Customer pays $62.24."
+                    />
                   </Label>
                   <div className="flex items-center gap-2">
                     <Input id="retail-sales-tax" type="number" step="0.01" inputMode="decimal" className="w-24 h-7"
@@ -532,7 +653,13 @@ export function ChannelsTab({ state, result, updateState, mode = 'all' }: Channe
                   <Label htmlFor="dist-import-duty-tax" className="text-xs font-medium flex items-center gap-1">
                     <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                     Distributor Import Duty %
-                    <InfoTooltip text="Import duty rate applied to the distributor's cost price. This regulatory cost is borne by the distributor and shown as a separate line item in their cost structure." label="Import Duty" />
+                    <FieldHelp
+                      label="Distributor Import Duty %"
+                      meaning="Import duty rate applied to the distributor's cost price."
+                      formula={`Duty = Distributor Price × Duty% = ${money3(result.distributor.price)} × ${state.distributorImportDutyRate}% = ${money3(result.distributorImportDuty)}\nTotal Cost = COGS + Duty = ${money3(result.distributorCostWithDuty)}`}
+                      context="A regulatory cost borne by the distributor. Applied to the distributor selling price (not COGS). Shown as a separate line item. If 0%, no duty is charged. Clamped to non-negative. This is the same field as the Import Duty % in the Distributor card above — both update the same value."
+                      example="5% duty on $20 distributor price = $1.00 duty."
+                    />
                   </Label>
                   <div className="flex items-center gap-2">
                     <Input id="dist-import-duty-tax" type="number" step="0.01" inputMode="decimal" className="w-24 h-7"

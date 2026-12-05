@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Upload, AlertCircle, CheckCircle2, FileSpreadsheet, FileUp, Download } from "lucide-react";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { detectDelimiter, splitLine } from "@/lib/csvParser";
@@ -92,6 +92,64 @@ function validateRows(rows: Record<string, string>[], columns: CsvColumn[]): { v
   return { valid, errors };
 }
 
+function getColumnHelp(col: CsvColumn): { meaning: string; context?: string; example?: string } {
+  const key = col.key.toLowerCase();
+  if (key.includes("name")) {
+    return {
+      meaning: "A descriptive name or identifier for this row.",
+      context: "Used for display and reference. Should be unique enough to distinguish entries.",
+      example: col.example,
+    };
+  }
+  if (key.includes("mg") && key.includes("unit")) {
+    return {
+      meaning: "The amount of this ingredient in milligrams per individual unit (pill, capsule, item).",
+      context: "This drives total ingredient weight and cost. Must be a non-negative number. Used with unitsPerPack to calculate total mg per pack.",
+      example: col.example,
+    };
+  }
+  if (key.includes("cost") && key.includes("mg")) {
+    return {
+      meaning: "The cost per milligram of this ingredient.",
+      context: "Typically a very small number (e.g., 0.0002). Multiplied by mgPerUnit and unitsPerPack to get total ingredient cost. Must be non-negative.",
+      example: col.example,
+    };
+  }
+  if (key.includes("supplier") && key.includes("day")) {
+    return {
+      meaning: "Number of days after delivery before payment to the supplier is due.",
+      context: "Used in cash flow timing calculations. Longer payment terms improve cash flow. Default is 30 days if not provided.",
+      example: col.example,
+    };
+  }
+  if (key.includes("cost") && col.type === "number") {
+    return {
+      meaning: "A monetary cost or price value.",
+      context: "Must be a valid number. Negative values are typically clamped to 0.",
+      example: col.example,
+    };
+  }
+  if (col.type === "number") {
+    return {
+      meaning: "A numeric value for this field.",
+      context: "Must be a valid number. Used in calculations and aggregations.",
+      example: col.example,
+    };
+  }
+  if (col.type === "boolean") {
+    return {
+      meaning: "A true/false flag for this field.",
+      context: "Accepts: true, false, 1, 0, yes, no.",
+      example: col.example,
+    };
+  }
+  return {
+    meaning: `The ${col.header} column value.`,
+    context: col.required ? "This column is required — every row must have a value." : "This column is optional.",
+    example: col.example,
+  };
+}
+
 export function CsvImportCard({ title, columns, tooltip, onImport, entityName }: CsvImportCardProps) {
   const [csvText, setCsvText] = useState("");
   const [useFilePicker, setUseFilePicker] = useState(false);
@@ -156,15 +214,24 @@ export function CsvImportCard({ title, columns, tooltip, onImport, entityName }:
         {/* Column reference */}
         <p className="text-xs text-muted-foreground">
           Required columns:{" "}
-          {columns.map((col, i) => (
-            <span key={col.key}>
-              <code className={col.required ? "bg-amber-50 text-amber-800 px-1 rounded font-mono font-bold" : "bg-muted px-1 rounded font-mono"}>
-                {col.header}
-                {col.required && <span className="text-red-500">*</span>}
-              </code>
-              {i < columns.length - 1 ? ", " : ""}
-            </span>
-          ))}
+          {columns.map((col, i) => {
+            const help = getColumnHelp(col);
+            return (
+              <span key={col.key}>
+                <code className={col.required ? "bg-amber-50 text-amber-800 px-1 rounded font-mono font-bold" : "bg-muted px-1 rounded font-mono"}>
+                  {col.header}
+                  {col.required && <span className="text-red-500">*</span>}
+                </code>
+                <FieldHelp
+                  label={`Column: ${col.header}`}
+                  meaning={help.meaning}
+                  context={help.context}
+                  example={help.example}
+                />
+                {i < columns.length - 1 ? ", " : ""}
+              </span>
+            );
+          })}
         </p>
 
         {/* Toggle: paste vs file picker */}

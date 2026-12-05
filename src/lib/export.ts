@@ -176,7 +176,8 @@ export const exportPDF = async (result: CalculationResult, label: string) => {
 
     const summaryData = [
       ["Blended Gross Margin", pct(result.bgmp), result.bgmp > 0.3 ? "Strong" : result.bgmp > 0.15 ? "Moderate" : "Thin"],
-      ["Break-Even Revenue", money3(result.brev), isFinite(result.beUnitsB) ? `${Math.ceil(result.beUnitsB).toLocaleString()} packs` : "Unprofitable"],
+      ["Blended Revenue / Pack", money3(result.brev), "Average across enabled channels"],
+      ["Break-Even Packs", isFinite(result.beUnitsB) ? `${Math.ceil(result.beUnitsB).toLocaleString()} packs` : "Unprofitable", isFinite(result.beRevB) ? `${money3(result.beRevB)} revenue` : "N/A"],
       ["Monthly Volume", result.totalMonthlyVolume.toLocaleString(), "Target: 1,000+ packs"],
       ["COGS / Pack", money3(result.cogsPerPack), result.cogsPerPack < result.retail.price * 0.5 ? "Healthy" : "High"],
     ];

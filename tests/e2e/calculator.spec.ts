@@ -66,7 +66,7 @@ test('CSV export uses the scenario label and contains detailed model sections', 
   await openView(page, 'subscriptions', '14 Subscriptions')
   await page.getByRole('checkbox', { name: /Include plan .* in projections/ }).check()
   await page.getByRole('textbox', { name: 'Scenario name' }).fill('Board Review')
-  await page.getByRole('button', { name: 'Export model' }).click()
+  await page.getByRole('button', { name: 'Export model', exact: true }).click()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: 'CSV', exact: true }).click()
   const download = await downloadPromise

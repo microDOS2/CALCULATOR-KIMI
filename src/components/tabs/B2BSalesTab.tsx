@@ -3,6 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InfoTooltip } from "@/components/InfoTooltip";
+import { FormulaTooltip } from "@/components/FormulaTooltip";
 import { ToggleLeft, AlertCircle } from "lucide-react";
 import type { CalculatorState, CalculationResult } from "@/types/calculator";
 import { money3, pct } from "@/lib/calculator";
@@ -11,6 +12,14 @@ interface B2BSalesTabProps {
   state: CalculatorState;
   result: CalculationResult;
   updateState: (patch: Partial<CalculatorState>) => void;
+}
+
+function B2BMetric({ label, value, formula, meaning, context, className }: { label: string; value: string; formula: string; meaning: string; context: string; className?: string }) {
+  return (
+    <FormulaTooltip label={label} formula={formula} meaning={meaning} context={context}>
+      <div className="flex justify-between w-full"><span>{label}:</span><span className={className}>{value}</span></div>
+    </FormulaTooltip>
+  );
 }
 
 export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
@@ -111,10 +120,10 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                 </div>
 
                 <div className="p-2 rounded bg-teal-50/50 text-xs font-mono space-y-1">
-                  <div className="flex justify-between"><span>Wholesale Price:</span><span>{money3(result.wholesale.price)}</span></div>
-                  <div className="flex justify-between"><span>Gross Profit:</span><span className={result.wholesale.gp >= 0 ? "text-green-600" : "text-red-600"}>{money3(result.wholesale.gp)}</span></div>
-                  <div className="flex justify-between"><span>Margin:</span><span>{pct(result.wholesale.gm)}</span></div>
-                  <div className="flex justify-between"><span>Operating Profit:</span><span className={result.wholesale.op >= 0 ? "text-green-600" : "text-red-600"}>{money3(result.wholesale.op)}</span></div>
+                  <B2BMetric label="Wholesale Price" value={money3(result.wholesale.price)} formula={`Retail Price × (1 − Wholesale Discount / 100) = ${money3(result.wholesale.price)}`} meaning="Net selling price received for one wholesale pack after the retail-to-wholesale discount." context="Per pack, before product costs and operating expenses." />
+                  <B2BMetric label="Gross Profit" value={money3(result.wholesale.gp)} className={result.wholesale.gp >= 0 ? "text-green-600" : "text-red-600"} formula={`Wholesale Price − COGS / Pack = ${money3(result.wholesale.gp)}`} meaning="Gross profit earned on one wholesale pack before overhead, shipping, or commissions." context="Negative means direct production cost exceeds the wholesale price." />
+                  <B2BMetric label="Margin" value={pct(result.wholesale.gm)} formula={`Gross Profit / Pack ÷ Wholesale Price = ${pct(result.wholesale.gm)}`} meaning="Percentage of wholesale price retained as gross profit." context="Returns 0% when the channel has no packs or price is zero." />
+                  <B2BMetric label="Operating Profit" value={money3(result.wholesale.op)} className={result.wholesale.op >= 0 ? "text-green-600" : "text-red-600"} formula={`Gross Profit / Pack − Overhead / Pack − Wholesale Shipping / Pack = ${money3(result.wholesale.op)}`} meaning="Operating profit from one wholesale pack after allocated overhead and channel shipping." context="Per pack. Negative values indicate an operating loss." />
                 </div>
               </CardContent>
             </Card>
@@ -164,11 +173,11 @@ export function B2BSalesTab({ state, result, updateState }: B2BSalesTabProps) {
                 </div>
 
                 <div className="p-2 rounded bg-teal-50/50 text-xs font-mono space-y-1">
-                  <div className="flex justify-between"><span>Dist. Price:</span><span>{money3(result.distributor.price)}</span></div>
-                  <div className="flex justify-between"><span>+ Import Duty:</span><span>{money3(result.distributorImportDuty)}</span></div>
-                  <div className="flex justify-between"><span>= Total Cost:</span><span>{money3(result.distributorCostWithDuty)}</span></div>
-                  <div className="flex justify-between"><span>Gross Profit:</span><span className={result.distributor.gp >= 0 ? "text-green-600" : "text-red-600"}>{money3(result.distributor.gp)}</span></div>
-                  <div className="flex justify-between"><span>Margin:</span><span>{pct(result.distributor.gm)}</span></div>
+                  <B2BMetric label="Dist. Price" value={money3(result.distributor.price)} formula={`Wholesale Price × (1 − Distributor Discount / 100) = ${money3(result.distributor.price)}`} meaning="Net selling price received for one distributor pack after both pricing tiers cascade." context="Per pack, before direct and operating costs." />
+                  <B2BMetric label="+ Import Duty" value={money3(result.distributorImportDuty)} formula={`Distributor Price × Import Duty Rate / 100 = ${money3(result.distributorImportDuty)}`} meaning="Regulatory import duty associated with the distributor pack price." context="Displayed separately from COGS; it does not silently alter gross profit unless the model applies it elsewhere." />
+                  <B2BMetric label="= Total Cost" value={money3(result.distributorCostWithDuty)} formula={`COGS / Pack + Import Duty = ${money3(result.distributorCostWithDuty)}`} meaning="Direct product cost plus the displayed distributor import duty." context="Per-pack cost reference, not distributor operating profit." />
+                  <B2BMetric label="Gross Profit" value={money3(result.distributor.gp)} className={result.distributor.gp >= 0 ? "text-green-600" : "text-red-600"} formula={`Distributor Price − COGS / Pack = ${money3(result.distributor.gp)}`} meaning="Gross profit earned on one distributor pack before overhead and shipping." context="Negative means direct production cost exceeds the distributor price." />
+                  <B2BMetric label="Margin" value={pct(result.distributor.gm)} formula={`Gross Profit / Pack ÷ Distributor Price = ${pct(result.distributor.gm)}`} meaning="Percentage of distributor price retained as gross profit." context="Returns 0% when the channel has no packs or price is zero." />
                 </div>
               </CardContent>
             </Card>

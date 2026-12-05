@@ -24,7 +24,11 @@ npm run build         # TypeScript and production build
 npm run preview       # Serve the production build
 ```
 
-Financial regression tests use independently calculated expected values. When changing a formula, add a test that covers both its numerical result and its units (order quantity versus monthly volume).
+Financial regression tests use independently calculated expected values. When changing a formula, add a test that covers both its numerical result and its units (order quantity versus monthly volume). Browser tests also require every view to expose working field help and verify representative formulas, keyboard focus, and mobile touch behavior.
+
+## Field help and formulas
+
+Inputs and calculated outputs provide accessible explanation controls that work with hover, keyboard focus, and touch. Help text distinguishes business meaning, mathematical formulas, units and scope, interpretation, and worked examples where useful. Table headers and chart metrics use the same conventions. Nonnumeric fields describe their function without forcing irrelevant formulas.
 
 ## Core model conventions
 

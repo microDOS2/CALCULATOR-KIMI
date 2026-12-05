@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Trash2 } from "lucide-react";
 import type { CalculatorState, CalculationResult, OverheadItem } from "@/types/calculator";
 import { FormulaTooltip } from "@/components/FormulaTooltip";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
 import { money, money3, pct } from "@/lib/calculator";
 
 interface CostsTabProps {
@@ -46,6 +46,8 @@ export function CostsTab({
                 <FormulaTooltip
                   label="Total Monthly Overhead"
                   formula={`Sum of all overhead items + Third Party (if included) = ${money(result.ohTotal)}`}
+                  meaning="Total fixed monthly costs before allocation."
+                  context="Includes all manually entered overhead items plus third-party costs if the toggle is enabled. This total is divided by monthly volume to get per-pack overhead."
                 >
                   <span className="ml-2 text-sm font-normal text-muted-foreground cursor-help">
                     Total: {money(result.ohTotal)}
@@ -66,7 +68,13 @@ export function CostsTab({
             <div className="space-y-1">
               <Label className="text-sm font-medium">
                 Monthly Volume per SKU
-                <InfoTooltip text="Monthly volume is how many packs of each SKU you expect to sell in a typical month. This is used to allocate your fixed overhead across units. Higher volume = lower overhead per pack. This is a forecast/estimate, not your order quantity." label="Monthly Volume" />
+                <FieldHelp
+                  label="Monthly Volume per SKU"
+                  meaning="How many packs of each SKU you expect to sell in a typical month."
+                  formula={`Total Monthly Volume = Σ(monthly volumes) = ${result.totalMonthlyVolume.toLocaleString()} packs\nOverhead per pack = Total Overhead / Total Volume = ${money(result.ohTotal)} / ${result.totalMonthlyVolume} = ${money3(result.overheadPerUnit)}`}
+                  context="This is a FORECAST, not your order quantity. Used to allocate fixed overhead and calculate break-even. Higher volume = lower overhead per pack. If total volume is 0, overhead per pack is undefined ($0 is shown). Negative values are clamped to 0."
+                  example="1,000 packs/month of SKU A, 500 packs/month of SKU B."
+                />
               </Label>
               <p className="text-xs text-muted-foreground">Forecast monthly sales per SKU. Drives overhead allocation and break-even.</p>
             </div>
@@ -75,7 +83,15 @@ export function CostsTab({
                 const vol = state.monthlyVolumes.find((v) => v.skuId === sku.id);
                 return (
                   <div key={sku.id} className="space-y-1">
-                    <Label htmlFor={`monthly-vol-${sku.id}`} className="text-xs text-muted-foreground">{sku.name}</Label>
+                    <Label htmlFor={`monthly-vol-${sku.id}`} className="text-xs text-muted-foreground">
+                      {sku.name}
+                      <FieldHelp
+                        label={`Monthly Volume — ${sku.name}`}
+                        meaning={`Expected monthly sales volume for ${sku.name}.`}
+                        formula={`Current: ${vol?.qty ?? 1000} packs/month\nChannel split: Retail ${sku.mixR}%, Wholesale ${sku.mixW}%, Distributor ${sku.mixD}%`}
+                        context="This SKU's monthly volume is multiplied by its channel mix percentages to determine packs per channel. Used for overhead allocation and break-even analysis."
+                      />
+                    </Label>
                     <Input id={`monthly-vol-${sku.id}`} type="number" min={0} inputMode="decimal" value={vol?.qty ?? 1000}
                       onChange={(e) => updateMonthlyVolume(sku.id, Math.max(0, Number(e.target.value)))} className="h-8" />
                   </div>
@@ -86,6 +102,8 @@ export function CostsTab({
               <FormulaTooltip
                 label="Total Monthly Volume"
                 formula={`Sum of all SKU monthly volumes = ${result.totalMonthlyVolume.toLocaleString()}`}
+                meaning="Combined monthly sales forecast across all SKUs."
+                context="The denominator for overhead per pack. More volume = thinner overhead spread. If 0, overhead per pack shows $0."
               >
                 <div className="cursor-help space-y-1">
                   <Label htmlFor="total-monthly-volume" className="text-xs text-muted-foreground">Total Monthly Volume</Label>
@@ -95,6 +113,8 @@ export function CostsTab({
               <FormulaTooltip
                 label="Overhead / Unit"
                 formula={`Total Overhead / Total Volume = ${money(result.ohTotal)} / ${result.totalMonthlyVolume} = ${money3(result.overheadPerUnit)} per unit`}
+                meaning="Fixed overhead allocated to each individual unit (pill, capsule, item)."
+                context="Total overhead divided by total monthly volume, then divided by weighted units per pack. Shows how much each unit must contribute to cover fixed costs. If volume is 0, this is $0."
               >
                 <div className="cursor-help space-y-1">
                   <Label htmlFor="overhead-per-unit" className="text-xs text-muted-foreground">Overhead / Unit</Label>
@@ -112,6 +132,11 @@ export function CostsTab({
               aria-label="Include Third Party Costs in Overhead"
             />
             Include Third Party Costs in Overhead
+            <FieldHelp
+              label="Include Third Party Costs"
+              meaning="Add third-party company costs to the monthly overhead total."
+              context="When enabled, all included third-party items are summed and added to the manual overhead total. This affects overhead per pack and break-even calculations. When disabled, only manually entered overhead items count."
+            />
             {state.includeThirdParty && result.thirdPartyTotal > 0 && (
               <span className="text-xs text-muted-foreground ml-2">(+{money(result.thirdPartyTotal)})</span>
             )}
@@ -129,19 +154,31 @@ export function CostsTab({
                   className="w-48 h-8"
                   aria-label={`Overhead item name for ${item.name || 'new item'}`}
                 />
-                <Input
-                  id={`overhead-cost-${item.id}`}
-                  type="number"
-                  step="0.01"
-                  inputMode="decimal"
-                  placeholder="$/month"
-                  value={item.cost}
-                  onChange={(e) => {
-                    const raw = Number(e.target.value);
-                    updateOverhead(item.id, { cost: Math.max(0, raw) });
-                  }}
-                  className="w-32 h-8"
-                  aria-label={`Monthly cost for overhead item ${item.name || item.id}`}
+                <div className="space-y-0.5">
+                  <Label htmlFor={`overhead-cost-${item.id}`} className="text-[10px] text-muted-foreground sr-only">
+                    Monthly Cost
+                  </Label>
+                  <Input
+                    id={`overhead-cost-${item.id}`}
+                    type="number"
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="$/month"
+                    value={item.cost}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      updateOverhead(item.id, { cost: Math.max(0, raw) });
+                    }}
+                    className="w-32 h-8"
+                    aria-label={`Monthly cost for overhead item ${item.name || item.id}`}
+                  />
+                </div>
+                <FieldHelp
+                  label={`Overhead: ${item.name || 'New Item'}`}
+                  meaning="A fixed monthly cost that does not vary with production volume."
+                  formula={`Current: ${money(item.cost)}/month\nTotal overhead = Σ(all items) + Third Party (if enabled) = ${money(result.ohTotal)}`}
+                  context="Examples: rent, salaries, insurance, software subscriptions. These costs are spread across all monthly volume. Negative values are clamped to 0."
+                  example="$3,500/month warehouse rent, $8,000/month salaries."
                 />
                 <Button size="sm" variant="ghost" className="text-destructive h-8"
                   onClick={() => removeOverhead(item.id)}
@@ -161,14 +198,29 @@ export function CostsTab({
               <Label className={`flex items-center gap-2 text-sm ${state.includeR ? "text-foreground" : "text-muted-foreground opacity-50"}`}>
                 <Checkbox checked={state.ohR} disabled className="opacity-100 cursor-default" aria-label="Retail overhead allocation (auto-synced)" />
                 Retail {state.includeR ? "(active)" : "(no sales)"}
+                <FieldHelp
+                  label="Retail Overhead Allocation"
+                  meaning="Whether retail channel sales bear a share of fixed overhead."
+                  context="Auto-synced with the Include Retail toggle. When retail is included, it receives an equal per-pack overhead allocation. When disabled, retail overhead per pack is $0 and other active channels absorb the full overhead."
+                />
               </Label>
               <Label className={`flex items-center gap-2 text-sm ${state.includeW ? "text-foreground" : "text-muted-foreground opacity-50"}`}>
                 <Checkbox checked={state.ohW} disabled className="opacity-100 cursor-default" aria-label="Wholesale overhead allocation (auto-synced)" />
                 Wholesale {state.includeW ? "(active)" : "(no sales)"}
+                <FieldHelp
+                  label="Wholesale Overhead Allocation"
+                  meaning="Whether wholesale channel sales bear a share of fixed overhead."
+                  context="Auto-synced with the Include Wholesale toggle. When wholesale is included, it receives an equal per-pack overhead allocation. When disabled, wholesale overhead per pack is $0."
+                />
               </Label>
               <Label className={`flex items-center gap-2 text-sm ${state.includeD ? "text-foreground" : "text-muted-foreground opacity-50"}`}>
                 <Checkbox checked={state.ohD} disabled className="opacity-100 cursor-default" aria-label="Distributor overhead allocation (auto-synced)" />
                 Distributor {state.includeD ? "(active)" : "(no sales)"}
+                <FieldHelp
+                  label="Distributor Overhead Allocation"
+                  meaning="Whether distributor channel sales bear a share of fixed overhead."
+                  context="Auto-synced with the Include Distributor toggle. When distributor is included, it receives an equal per-pack overhead allocation. When disabled, distributor overhead per pack is $0."
+                />
               </Label>
             </div>
           </div>
@@ -186,6 +238,8 @@ export function CostsTab({
                 <FormulaTooltip
                   label="Break-Even Formula"
                   formula={`Packs needed = Fixed Costs (${money(state.beIncludeOverhead ? result.ohTotal : 0)}) / Contribution Margin per Pack (GP before overhead and after shipping)`}
+                  meaning="The number of packs required to cover fixed costs."
+                  context="Contribution margin = Gross Profit − Shipping. If contribution margin is negative or zero, break-even is 'Unprofitable' — you lose money on every pack."
                 >
                   <span className="ml-2 text-sm font-normal text-muted-foreground cursor-help">
                     (hover for formula)
@@ -205,6 +259,12 @@ export function CostsTab({
               aria-label="Include Monthly Overhead in Break-Even Calculation"
             />
             Include Monthly Overhead in Calculation
+            <FieldHelp
+              label="Include Overhead in Break-Even"
+              meaning="Whether to include monthly overhead as a fixed cost in the break-even calculation."
+              formula={`Fixed Costs = ${state.beIncludeOverhead ? money(result.ohTotal) : '$0'}\nWhen OFF: only variable costs (COGS + shipping) matter. When ON: must cover overhead too.`}
+              context="When enabled, break-even is higher because you must sell enough packs to cover overhead. When disabled, break-even only covers COGS and shipping. Most businesses should include overhead for realistic targets."
+            />
           </Label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
@@ -217,6 +277,8 @@ export function CostsTab({
                 key={be.title}
                 label={`${be.title} Break-Even`}
                 formula={`Fixed Costs / Contribution Margin = ${money(state.beIncludeOverhead ? result.ohTotal : 0)} / ${money3(be.contrib)} = ${isFinite(be.units) ? Math.ceil(be.units).toLocaleString() : "Unprofitable"} packs`}
+                meaning={`Minimum ${be.title} packs to sell per month to break even.`}
+                context={`Contribution margin = ${money3(be.contrib)}/pack. ${!isFinite(be.units) || be.units <= 0 ? 'Negative or zero contribution margin means this channel is unprofitable at any volume.' : `At ${Math.ceil(be.units).toLocaleString()} packs, total contribution equals fixed costs.`}`}
               >
                 <Card className="cursor-help">
                   <CardContent className="p-4">
@@ -240,7 +302,7 @@ export function CostsTab({
                 <InfoTooltip text="Blended KPIs are weighted averages across all channels based on your Order Composition. They show your overall profitability per pack when you factor in the mix of retail, wholesale, and distributor sales. These numbers represent your true per-pack economics." label="Blended KPIs" />
               </CardTitle>
             </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">Weighted-average profitability across all channels, based on monthly volume mix.</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">Weighted-average profitability across all channels, based on order composition mix.</p>
           </div>
         </CardHeader>
         <CardContent>
@@ -251,14 +313,14 @@ export function CostsTab({
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
-                { label: "Revenue / Pack", value: money3(result.brev), formula: `Weighted average revenue per pack across all channels = ${money3(result.brev)}` },
-                { label: "Gross Profit / Pack", value: money3(result.bgpp), formula: `Revenue − COGS = ${money3(result.brev)} − ${money3(result.cogsPerPack)} = ${money3(result.bgpp)}` },
-                { label: "Gross Margin", value: pct(result.bgmp), formula: `GP / Revenue = ${money3(result.bgpp)} / ${money3(result.brev)} = ${pct(result.bgmp)}` },
-                { label: "Overhead / Pack", value: money3(result.ohPerPack), formula: `Total Overhead / Monthly Volume = ${money(result.ohTotal)} / ${result.totalMonthlyVolume} = ${money3(result.ohPerPack)}` },
-                { label: "Operating Profit / Pack", value: money3(result.bopp), formula: `GP − Overhead − Shipping = ${money3(result.bgpp)} − ${money3(result.ohPerPack)} − blended shipping = ${money3(result.bopp)}` },
-                { label: "Operating Margin", value: pct(result.bomp), formula: `OP / Revenue = ${money3(result.bopp)} / ${money3(result.brev)} = ${pct(result.bomp)}` },
+                { label: "Revenue / Pack", value: money3(result.brev), formula: `Weighted average revenue per pack = Σ(channel revenue) / Σ(channel packs) = ${money3(result.brev)}`, meaning: "Average revenue per pack across all enabled channels, weighted by order quantity.", context: "The top-line blended metric. Higher is better. Based on order composition, not monthly volume." },
+                { label: "Gross Profit / Pack", value: money3(result.bgpp), formula: `Revenue − COGS = ${money3(result.brev)} − ${money3(result.cogsPerPack)} = ${money3(result.bgpp)}`, meaning: "Average gross profit per pack before overhead and shipping.", context: "Shows product-level profitability. If negative, your COGS exceeds your blended selling price." },
+                { label: "Gross Margin", value: pct(result.bgmp), formula: `GP / Revenue = ${money3(result.bgpp)} / ${money3(result.brev)} = ${pct(result.bgmp)}`, meaning: "Percentage of blended revenue retained after direct costs.", context: "Industry benchmark varies by category. Compare to your target margin. If revenue is $0, margin is 0%." },
+                { label: "Overhead / Pack", value: money3(result.ohPerPack), formula: `Total Overhead / Monthly Volume = ${money(result.ohTotal)} / ${result.totalMonthlyVolume} = ${money3(result.ohPerPack)}`, meaning: "Fixed overhead allocated to each pack based on forecast monthly volume.", context: "NOT based on order quantity — uses monthly volume forecast. If monthly volume is 0, overhead per pack is $0." },
+                { label: "Operating Profit / Pack", value: money3(result.bopp), formula: `GP − Overhead − Shipping = ${money3(result.bgpp)} − ${money3(result.ohPerPack)} − blended shipping = ${money3(result.bopp)}`, meaning: "True profit per pack after all costs.", context: "The bottom-line blended metric. Negative means the business loses money on every pack sold at current pricing and volume." },
+                { label: "Operating Margin", value: pct(result.bomp), formula: `OP / Revenue = ${money3(result.bopp)} / ${money3(result.brev)} = ${pct(result.bomp)}`, meaning: "Percentage of blended revenue retained after all costs.", context: "The most important margin metric. Positive means profitable; negative means unprofitable. If revenue is $0, margin is 0%." },
               ].map((kpi) => (
-                <FormulaTooltip key={kpi.label} label={kpi.label} formula={kpi.formula}>
+                <FormulaTooltip key={kpi.label} label={kpi.label} formula={kpi.formula} meaning={kpi.meaning} context={kpi.context}>
                   <Card className="cursor-help">
                     <CardContent className="p-3">
                       <div className="text-xs text-muted-foreground">{kpi.label}</div>

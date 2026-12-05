@@ -11,7 +11,8 @@ import type { CalculatorState, SKU, Ingredient, MoqTier, PackagingLayer, Monthly
 import { calculate } from "@/lib/calculator";
 import { money3, pct } from "@/lib/calculator";
 import { goalSeek, type GoalSeekResult } from "@/lib/goalSeek";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
+import { FormulaTooltip, FormulaBadge } from "@/components/FormulaTooltip";
 
 interface GoalSeekTabProps {
   state: CalculatorState;
@@ -35,9 +36,29 @@ function metricLabel(metric: TargetMetric): string {
   switch (metric) {
     case "totalGP": return "Total Gross Profit / Pack";
     case "bgmp": return "Blended Gross Margin %";
-    case "brev": return "Break-Even Revenue";
+    case "brev": return "Blended Revenue / Pack";
     case "cogsPerPack": return "COGS / Pack";
     case "totalMonthlyVolume": return "Monthly Volume";
+  }
+}
+
+function metricFormula(metric: TargetMetric): string {
+  switch (metric) {
+    case "totalGP": return "totalGP = retail.gp + wholesale.gp + distributor.gp\n  = avgPrice - cogsPerPack (per channel, blended by volume)";
+    case "bgmp": return "bgmp = bgpp / brev\n  = blended gross profit per pack / blended revenue per pack";
+    case "brev": return "brev = totalRevenue / includedPacks\n  = blended average revenue per pack across active channels";
+    case "cogsPerPack": return "cogsPerPack = avgIngCostPerPack + totalPackagingCostPerPack\n  = ingredient cost + packaging cost per pack";
+    case "totalMonthlyVolume": return "totalMonthlyVolume = SUM(sku.qty for all skus)\n  = forecast monthly pack sales";
+  }
+}
+
+function metricContext(metric: TargetMetric): string {
+  switch (metric) {
+    case "totalGP": return "Higher is better. Must be > 0 for business viability. Target: $10-50 for consumer goods.";
+    case "bgmp": return "Healthy range: 30-50%. <15% = low margin. >50% = strong pricing power. Negative = losing money before overhead.";
+    case "brev": return "This is the blended average price per pack, NOT the dollar break-even point. Compare to your target selling price.";
+    case "cogsPerPack": return "Must be < lowest channel price. Target <50% of retail price. Driven by ingredients, packaging, and units per pack.";
+    case "totalMonthlyVolume": return "Higher volume spreads fixed costs. >1000/mo = viable small business. Must be > 0 for overhead allocation.";
   }
 }
 
@@ -50,6 +71,30 @@ function inputLabel(input: AdjustableInput): string {
     case "packagingCost": return "Packaging Cost";
     case "shippingPerPack": return "Shipping Cost / Pack";
     case "volume": return "Monthly Volume";
+  }
+}
+
+function inputFormula(input: AdjustableInput): string {
+  switch (input) {
+    case "retailPrice": return "Updates: retail.price, wholesale.price (retail*(1-wDisc)), distributor.price (wholesale*(1-dDisc)), revenue, GP, margin, break-even for all channels.";
+    case "wDisc": return "Updates: wholesale.price = retail*(1-wDisc), distributor.price = wholesale*(1-dDisc), wholesale GP, blended metrics. Range: 0-99%.";
+    case "dDisc": return "Updates: distributor.price = wholesale*(1-dDisc), distributor GP, blended metrics. Range: 0-99%.";
+    case "ingredientCost": return "Multiplier applied to all ingredient costPerMg (including MOQ tiers). Updates: cogsPerPack, all channel GPs, margins, break-even. Range: 0.1x-5x.";
+    case "packagingCost": return "Multiplier applied to all packaging layer costPerUnit. Updates: cogsPerPack, all channel GPs, margins, break-even. Range: 0.1x-5x.";
+    case "shippingPerPack": return "Updates: retail shipPerPack, operating profit, break-even. Range: 0-current*5.";
+    case "volume": return "Updates: totalMonthlyVolume, overhead per pack, break-even analysis, cash flow. Range: 1-current*10.";
+  }
+}
+
+function inputContext(input: AdjustableInput): string {
+  switch (input) {
+    case "retailPrice": return "The most powerful lever — affects all downstream pricing. Small increases ripple through wholesale and distributor tiers. Be mindful of price elasticity.";
+    case "wDisc": return "Higher discount = lower wholesale margin but may unlock volume. Typical wholesale discounts: 30-50% off retail.";
+    case "dDisc": return "Additional discount on top of wholesale. Typical: 10-25% off wholesale. Deepest tier in your pricing cascade.";
+    case "ingredientCost": return "Use multipliers to model supplier negotiations or raw material price changes. 0.5x = half cost (great supplier deal), 2.0x = double cost (supply shortage).";
+    case "packagingCost": return "Use multipliers to model packaging changes. Eco-friendly packaging may cost 1.2-1.5x. Simplified packaging may cost 0.7-0.9x.";
+    case "shippingPerPack": return "Model carrier rate changes, zone adjustments, or bulk shipping deals. Retail shipping is typically $3-8.";
+    case "volume": return "Model demand scenarios. Higher volume improves per-unit overhead but requires more working capital.";
   }
 }
 
@@ -197,22 +242,59 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground flex items-center gap-1">
               Target Metric
-              <InfoTooltip text="What business outcome do you want to achieve?" label="Target Metric" />
+              <FieldHelp
+                label="Target Metric"
+                meaning="The business outcome you want the solver to achieve. Choose a metric that is directly affected by your selected input."
+                formula={metricFormula(targetMetric)}
+                context={metricContext(targetMetric)}
+              />
             </Label>
             <Select value={targetMetric} onValueChange={(v) => setTargetMetric(v as TargetMetric)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="totalGP">Total Gross Profit / Pack</SelectItem>
-                <SelectItem value="bgmp">Blended Gross Margin %</SelectItem>
-                <SelectItem value="brev">Break-Even Revenue</SelectItem>
-                <SelectItem value="cogsPerPack">COGS / Pack</SelectItem>
-                <SelectItem value="totalMonthlyVolume">Monthly Volume</SelectItem>
+                <SelectItem value="totalGP">
+                  <span className="flex items-center gap-1">
+                    Total Gross Profit / Pack
+                    <FormulaBadge formula={metricFormula("totalGP")} label="Total Gross Profit / Pack" meaning="Blended gross profit across all active channels." context={metricContext("totalGP")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="bgmp">
+                  <span className="flex items-center gap-1">
+                    Blended Gross Margin %
+                    <FormulaBadge formula={metricFormula("bgmp")} label="Blended Gross Margin %" meaning="Weighted average gross margin percentage." context={metricContext("bgmp")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="brev">
+                  <span className="flex items-center gap-1">
+                    Blended Revenue / Pack
+                    <FormulaBadge formula={metricFormula("brev")} label="Blended Revenue / Pack" meaning="Blended average revenue per pack." context={metricContext("brev")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="cogsPerPack">
+                  <span className="flex items-center gap-1">
+                    COGS / Pack
+                    <FormulaBadge formula={metricFormula("cogsPerPack")} label="COGS / Pack" meaning="Direct production cost per pack." context={metricContext("cogsPerPack")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="totalMonthlyVolume">
+                  <span className="flex items-center gap-1">
+                    Monthly Volume
+                    <FormulaBadge formula={metricFormula("totalMonthlyVolume")} label="Monthly Volume" meaning="Forecast monthly pack sales." context={metricContext("totalMonthlyVolume")} />
+                  </span>
+                </SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
-              Current: <strong>{formatMetricValue(targetMetric, baseMetric)}</strong>
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              Current:
+              <FormulaTooltip
+                label={`Current ${metricLabel(targetMetric)}`}
+                formula={metricFormula(targetMetric)}
+                context={`Base value before any solver adjustments. ${metricContext(targetMetric)}`}
+              >
+                <strong className="cursor-help underline decoration-dotted">{formatMetricValue(targetMetric, baseMetric)}</strong>
+              </FormulaTooltip>
             </p>
           </div>
 
@@ -220,7 +302,12 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground flex items-center gap-1">
               Target Value
-              <InfoTooltip text="Enter the exact value you want to achieve. Use the same units as the metric (dollars for profit, percentage for margin)." label="Target Value" />
+              <FieldHelp
+                label="Target Value"
+                meaning="The exact numerical value you want the target metric to equal. The solver will search for the input that produces this output."
+                formula={`Solver evaluates: evaluate(input) → targetMetricValue\nSearches between [low, high] using direction-aware binary search\nTolerance: 0.001, Max iterations: 30`}
+                context={`Use the same units as the metric: dollars for profit/COGS, decimal for margin (e.g., 0.50 = 50%), whole number for volume. Current value is ${formatMetricValue(targetMetric, baseMetric)}.`}
+              />
             </Label>
             <Input
               type="number"
@@ -235,20 +322,60 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground flex items-center gap-1">
               Adjust This Input
-              <InfoTooltip text="Which business lever do you want the solver to adjust? The solver will find the exact value for this input that achieves your target." label="Adjustable Input" />
+              <FieldHelp
+                label="Adjustable Input"
+                meaning="The business lever the solver will modify to hit your target. The solver searches within realistic bounds around the current value."
+                formula={inputFormula(adjustableInput)}
+                context={inputContext(adjustableInput)}
+              />
             </Label>
             <Select value={adjustableInput} onValueChange={(v) => setAdjustableInput(v as AdjustableInput)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="retailPrice">Retail Price</SelectItem>
-                <SelectItem value="wDisc">Wholesale Discount %</SelectItem>
-                <SelectItem value="dDisc">Distributor Discount %</SelectItem>
-                <SelectItem value="ingredientCost">Ingredient Cost (multiplier)</SelectItem>
-                <SelectItem value="packagingCost">Packaging Cost (multiplier)</SelectItem>
-                <SelectItem value="shippingPerPack">Shipping Cost / Pack</SelectItem>
-                <SelectItem value="volume">Monthly Volume</SelectItem>
+                <SelectItem value="retailPrice">
+                  <span className="flex items-center gap-1">
+                    Retail Price
+                    <FormulaBadge formula={inputFormula("retailPrice")} label="Retail Price" meaning="Consumer-facing price per pack." context={inputContext("retailPrice")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="wDisc">
+                  <span className="flex items-center gap-1">
+                    Wholesale Discount %
+                    <FormulaBadge formula={inputFormula("wDisc")} label="Wholesale Discount %" meaning="Discount off retail for retailers." context={inputContext("wDisc")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="dDisc">
+                  <span className="flex items-center gap-1">
+                    Distributor Discount %
+                    <FormulaBadge formula={inputFormula("dDisc")} label="Distributor Discount %" meaning="Additional discount off wholesale for distributors." context={inputContext("dDisc")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="ingredientCost">
+                  <span className="flex items-center gap-1">
+                    Ingredient Cost (multiplier)
+                    <FormulaBadge formula={inputFormula("ingredientCost")} label="Ingredient Cost" meaning="Multiplier on all ingredient costs." context={inputContext("ingredientCost")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="packagingCost">
+                  <span className="flex items-center gap-1">
+                    Packaging Cost (multiplier)
+                    <FormulaBadge formula={inputFormula("packagingCost")} label="Packaging Cost" meaning="Multiplier on all packaging costs." context={inputContext("packagingCost")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="shippingPerPack">
+                  <span className="flex items-center gap-1">
+                    Shipping Cost / Pack
+                    <FormulaBadge formula={inputFormula("shippingPerPack")} label="Shipping Cost / Pack" meaning="Cost to ship one pack to retail customer." context={inputContext("shippingPerPack")} />
+                  </span>
+                </SelectItem>
+                <SelectItem value="volume">
+                  <span className="flex items-center gap-1">
+                    Monthly Volume
+                    <FormulaBadge formula={inputFormula("volume")} label="Monthly Volume" meaning="Forecast monthly sales volume." context={inputContext("volume")} />
+                  </span>
+                </SelectItem>
               </SelectContent>
             </Select>
             {isMultiplier && (
@@ -288,17 +415,51 @@ export function GoalSeekTab({ state }: GoalSeekTabProps) {
             <div className="flex items-center gap-2 text-green-700">
               <CheckCircle2 className="h-5 w-5" />
               <span className="font-medium">Solution Found</span>
+              <FieldHelp
+                label="Solver Result"
+                meaning="The direction-aware binary search found an input value that achieves the target metric within tolerance."
+                formula={`Direction: ${result.direction}\nIterations: ${result.iterations}\nTolerance: ${result.tolerance}\nLow bound: ${isMultiplier ? result.low.toFixed(2) + "x" : money3(result.low)} → ${formatMetricValue(targetMetric, result.lowAchieved)}\nHigh bound: ${isMultiplier ? result.high.toFixed(2) + "x" : money3(result.high)} → ${formatMetricValue(targetMetric, result.highAchieved)}`}
+                context="The solver evaluates both endpoints to determine direction (increasing/decreasing), then bisects. If the target is outside the achievable range, it returns the closest possible value."
+              />
             </div>
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-xs text-muted-foreground">Required {inputLabel(adjustableInput)}</p>
-                <p className="text-lg font-bold">
-                  {isMultiplier ? `${result.value.toFixed(2)}x` : (adjustableInput === "volume" ? Math.round(result.value).toLocaleString() : money3(result.value))}
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  Required {inputLabel(adjustableInput)}
+                  <FormulaBadge
+                    formula={inputFormula(adjustableInput)}
+                    label={inputLabel(adjustableInput)}
+                    meaning={`The exact ${inputLabel(adjustableInput)} needed to hit the target.`}
+                    context={inputContext(adjustableInput)}
+                  />
                 </p>
+                <FormulaTooltip
+                  label={`Required ${inputLabel(adjustableInput)}`}
+                  formula={inputFormula(adjustableInput)}
+                  context={`This is the exact ${inputLabel(adjustableInput)} that achieves your target. ${inputContext(adjustableInput)}`}
+                >
+                  <p className="text-lg font-bold cursor-help">
+                    {isMultiplier ? `${result.value.toFixed(2)}x` : (adjustableInput === "volume" ? Math.round(result.value).toLocaleString() : money3(result.value))}
+                  </p>
+                </FormulaTooltip>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Achieved {metricLabel(targetMetric)}</p>
-                <p className="text-lg font-bold">{formatMetricValue(targetMetric, result.achieved)}</p>
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  Achieved {metricLabel(targetMetric)}
+                  <FormulaBadge
+                    formula={metricFormula(targetMetric)}
+                    label={metricLabel(targetMetric)}
+                    meaning="The metric value actually achieved at the solved input."
+                    context={metricContext(targetMetric)}
+                  />
+                </p>
+                <FormulaTooltip
+                  label={`Achieved ${metricLabel(targetMetric)}`}
+                  formula={metricFormula(targetMetric)}
+                  context={`Target was ${formatMetricValue(targetMetric, parseFloat(targetValue) || 0)}. Difference: ${formatMetricValue(targetMetric, result.achieved - (parseFloat(targetValue) || 0))}. ${metricContext(targetMetric)}`}
+                >
+                  <p className="text-lg font-bold cursor-help">{formatMetricValue(targetMetric, result.achieved)}</p>
+                </FormulaTooltip>
               </div>
             </div>
             <p className="text-xs text-muted-foreground">

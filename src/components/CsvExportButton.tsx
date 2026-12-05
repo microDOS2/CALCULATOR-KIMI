@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
-import { InfoTooltip } from "@/components/InfoTooltip";
+import { InfoTooltip, FieldHelp } from "@/components/InfoTooltip";
 
 export interface CsvExportButtonProps {
   data: Record<string, string | number | boolean>[];
@@ -8,6 +8,11 @@ export interface CsvExportButtonProps {
   filename: string;
   label?: string;
   tooltip?: string;
+  fieldHelp?: {
+    meaning: string;
+    context?: React.ReactNode;
+    formula?: React.ReactNode;
+  };
 }
 
 function escapeCSV(val: string | number | boolean): string {
@@ -18,7 +23,7 @@ function escapeCSV(val: string | number | boolean): string {
   return str;
 }
 
-export function CsvExportButton({ data, columns, filename, label = "Export CSV", tooltip }: CsvExportButtonProps) {
+export function CsvExportButton({ data, columns, filename, label = "Export CSV", tooltip, fieldHelp }: CsvExportButtonProps) {
   const handleExport = () => {
     if (data.length === 0) return;
     const header = columns.map((c) => c.header).join(",");
@@ -44,7 +49,15 @@ export function CsvExportButton({ data, columns, filename, label = "Export CSV",
       className="text-xs"
     >
       <Download className="h-3.5 w-3.5 mr-1" /> {label}
-      {tooltip && <InfoTooltip text={tooltip} label={label} />}
+      {tooltip && !fieldHelp && <InfoTooltip text={tooltip} label={label} />}
+      {fieldHelp && (
+        <FieldHelp
+          label={label}
+          meaning={fieldHelp.meaning}
+          context={fieldHelp.context}
+          formula={fieldHelp.formula}
+        />
+      )}
     </Button>
   );
 }

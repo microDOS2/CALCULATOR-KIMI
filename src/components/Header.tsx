@@ -22,6 +22,7 @@ import { Guide } from "@/components/Guide";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { FeatureList } from "@/components/FeatureList";
 import { TutorialButton } from "@/components/TutorialWalkthrough";
+import { FieldHelp } from "@/components/InfoTooltip";
 
 interface HeaderProps {
   onSaveScenario: (label: string, note?: string) => { success: boolean; message?: string };
@@ -125,44 +126,98 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
             <Guide onOpenTab={onOpenTab} />
             <OnboardingWizard onOpenTab={onOpenTab} />
           </div>
-          <Button size="sm" onClick={onSimulateClick} className="hidden sm:inline-flex shrink-0 h-8 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 hover:border-amber-400 font-medium shadow-sm">
-            <TrendingUp className="h-4 w-4 mr-1 text-amber-600" /> <span className="hidden sm:inline">Simulate</span>
-          </Button>
+          <div className="hidden sm:inline-flex items-center shrink-0">
+            <Button size="sm" onClick={onSimulateClick} className="h-8 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 hover:border-amber-400 font-medium shadow-sm">
+              <TrendingUp className="h-4 w-4 mr-1 text-amber-600" /> <span className="hidden sm:inline">Simulate</span>
+            </Button>
+            <FieldHelp
+              label="Simulate"
+              meaning="Run a full simulation with current inputs. Updates all charts, KPIs, sanity checks, and cash flow projections."
+              context="Use this after changing prices, volumes, or costs to see the complete financial picture. The simulation respects all enabled channels, discounts, and overrides."
+            />
+          </div>
           <div className="hidden sm:flex items-center gap-0.5 shrink-0">
             <Button size="sm" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)" className="h-8 w-8 p-0 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 disabled:opacity-40 shadow-sm">
               <Undo className="h-4 w-4 text-slate-500" />
             </Button>
+            <FieldHelp
+              label="Undo"
+              meaning="Revert the most recent input change."
+              context="Keyboard shortcut: Ctrl+Z. Each undo step restores one field to its previous value."
+            />
             <Button size="sm" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y)" className="h-8 w-8 p-0 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 disabled:opacity-40 shadow-sm">
               <Redo className="h-4 w-4 text-slate-500" />
             </Button>
+            <FieldHelp
+              label="Redo"
+              meaning="Re-apply a previously undone change."
+              context="Keyboard shortcut: Ctrl+Y. Only available immediately after an undo."
+            />
           </div>
-          <Button size="sm" onClick={onToggleUnitSystem} title={`Switch to ${unitSystem === 'mg' ? 'ounces' : 'milligrams'}`} className="shrink-0 h-8 px-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 shadow-sm">
-            <Scale className="h-4 w-4 text-cyan-600" />
-          </Button>
+          <div className="flex items-center shrink-0">
+            <Button size="sm" onClick={onToggleUnitSystem} title={`Switch to ${unitSystem === 'mg' ? 'ounces' : 'milligrams'}`} className="h-8 px-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 shadow-sm">
+              <Scale className="h-4 w-4 text-cyan-600" />
+            </Button>
+            <FieldHelp
+              label="Unit System"
+              meaning="Switch between milligrams (mg) and ounces (oz) for weight display throughout the model."
+              context="This affects ingredient weights, packaging weights, and shipping rate lookups. All internal calculations remain in milligrams; only the display unit changes."
+            />
+          </div>
           <div className="w-px h-6 bg-border shrink-0" />
           {/* Label + Note inputs */}
           <div className="hidden md:flex items-center gap-1.5 min-w-0">
-            <Input
-              placeholder="Label..."
-              className="w-28 lg:w-36 h-8 text-sm"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              title="Scenario name"
-            />
-            <Input
-              placeholder="Notes..."
-              className="w-28 lg:w-36 h-8 text-sm"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              title="Optional notes"
+            <div className="flex items-center min-w-0">
+              <Input
+                placeholder="Label..."
+                className="w-28 lg:w-36 h-8 text-sm"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                title="Scenario name"
+              />
+              <FieldHelp
+                label="Scenario Label"
+                meaning="A short name for this model configuration."
+                context="Appears in the saved scenario list and is used as the default filename for exports. Keep it descriptive (e.g., 'Q1 Wholesale Push')."
+              />
+            </div>
+            <div className="flex items-center min-w-0">
+              <Input
+                placeholder="Notes..."
+                className="w-28 lg:w-36 h-8 text-sm"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                title="Optional notes"
+              />
+              <FieldHelp
+                label="Scenario Notes"
+                meaning="Optional free-form notes attached to this scenario."
+                context="Useful for version tracking, assumptions, or context you want preserved with the saved model. Notes are stored locally with the scenario."
+              />
+            </div>
+          </div>
+          <div className="flex items-center shrink-0">
+            <Button size="sm" onClick={handleSaveScenario} disabled={saving} className="h-8 bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400 shadow-sm" title="Save scenario">
+              <Save className="h-4 w-4 text-green-600" />
+            </Button>
+            <FieldHelp
+              label="Save Scenario"
+              meaning="Save the current model state with label and notes to browser local storage."
+              context="Saved scenarios persist across browser sessions and can be loaded later from the scenario manager. Up to 50 scenarios can be stored."
             />
           </div>
-          <Button size="sm" onClick={handleSaveScenario} disabled={saving} className="shrink-0 h-8 bg-green-50 hover:bg-green-100 text-green-700 border border-green-300 hover:border-green-400 shadow-sm" title="Save scenario">
-            <Save className="h-4 w-4 text-green-600" />
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" aria-label="Export model" title="Export model" className="shrink-0 h-8 px-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-sm"><Download className="h-4 w-4 text-blue-600" /></Button>
+              <div className="flex items-center shrink-0">
+                <Button size="sm" aria-label="Export model" title="Export model" className="h-8 px-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-sm">
+                  <Download className="h-4 w-4 text-blue-600" />
+                </Button>
+                <FieldHelp
+                  label="Export Model"
+                  meaning="Download your model data in CSV, PDF, or Excel format."
+                  context="CSV exports raw tabular data. PDF generates a one-page summary. Excel exports the full model with multiple sheets. The scenario label is used as the default filename."
+                />
+              </div>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => handleExport("csv")}><FileText className="h-4 w-4 mr-2 text-blue-500" /> CSV</DropdownMenuItem>
@@ -170,41 +225,55 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
               <DropdownMenuItem onClick={() => handleExport("excel")}><FileSpreadsheet className="h-4 w-4 mr-2 text-green-500" /> Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button
-            size="sm"
-            onClick={handleShare}
-            disabled={sharePending}
-            aria-busy={sharePending}
-            aria-label="Share model"
-            className="shrink-0 h-8 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm"
-            title="Copy a link containing your model data"
-          >
-            <Share2 className="h-4 w-4 text-indigo-600" />
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button size="sm" className="shrink-0 h-8 w-8 p-0 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 shadow-sm" title="Reset all" aria-label="Reset all">
-                <RotateCcw className="h-4 w-4 text-red-600" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Reset all calculator data?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This restores every input to its default values and clears Undo history. Saved scenarios are not deleted. This action cannot be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter className="gap-2">
-                <Button size="sm" variant="outline" onClick={() => handleExport("csv")}>
-                  <Download className="h-4 w-4 mr-1" /> Export before reset
+          <div className="flex items-center shrink-0">
+            <Button
+              size="sm"
+              onClick={handleShare}
+              disabled={sharePending}
+              aria-busy={sharePending}
+              aria-label="Share model"
+              className="h-8 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm"
+              title="Copy a link containing your model data"
+            >
+              <Share2 className="h-4 w-4 text-indigo-600" />
+            </Button>
+            <FieldHelp
+              label="Share Model"
+              meaning="Copy a shareable link containing your complete model state to the clipboard."
+              context="The link encodes all current inputs and can be sent to team members. If the model is too large for a URL, save a scenario file instead. Links do not expire."
+            />
+          </div>
+          <div className="flex items-center shrink-0">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" className="h-8 w-8 p-0 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 shadow-sm" title="Reset all" aria-label="Reset all">
+                  <RotateCcw className="h-4 w-4 text-red-600" />
                 </Button>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={onReset} className="bg-red-600 text-white hover:bg-red-700">
-                  Reset all
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Reset all calculator data?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This restores every input to its default values and clears Undo history. Saved scenarios are not deleted. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2">
+                  <Button size="sm" variant="outline" onClick={() => handleExport("csv")}>
+                    <Download className="h-4 w-4 mr-1" /> Export before reset
+                  </Button>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={onReset} className="bg-red-600 text-white hover:bg-red-700">
+                    Reset all
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <FieldHelp
+              label="Reset All"
+              meaning="Clear all inputs and restore default values."
+              context="This action cannot be undone. Saved scenarios are preserved. Consider exporting before resetting if you want to keep the current configuration."
+            />
+          </div>
         </div>
       </div>
 
@@ -241,11 +310,23 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
             </section>
 
             <section aria-labelledby="mobile-scenario-heading" className="space-y-2">
-              <h2 id="mobile-scenario-heading" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+              <h2 id="mobile-scenario-heading" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1">
                 Scenario details
+                <FieldHelp
+                  label="Scenario Details"
+                  meaning="Name and describe your model configuration before saving."
+                  context="The label appears in the scenario list and export filenames. Notes help track versions or document assumptions for team members."
+                />
               </h2>
               <div className="space-y-1">
-                <Label htmlFor="mobile-scenario-label">Label</Label>
+                <Label htmlFor="mobile-scenario-label" className="flex items-center gap-1">
+                  Label
+                  <FieldHelp
+                    label="Scenario Label"
+                    meaning="A short name for this model configuration."
+                    context="Appears in the saved scenario list and is used as the default filename for exports."
+                  />
+                </Label>
                 <Input
                   id="mobile-scenario-label"
                   placeholder="Scenario label"
@@ -255,7 +336,14 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="mobile-scenario-notes">Notes</Label>
+                <Label htmlFor="mobile-scenario-notes" className="flex items-center gap-1">
+                  Notes
+                  <FieldHelp
+                    label="Scenario Notes"
+                    meaning="Optional free-form notes attached to this scenario."
+                    context="Useful for version tracking, assumptions, or context you want preserved with the saved model."
+                  />
+                </Label>
                 <Input
                   id="mobile-scenario-notes"
                   placeholder="Scenario notes"
