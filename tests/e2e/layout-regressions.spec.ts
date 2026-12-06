@@ -28,7 +28,7 @@ test('Audit Log category filter always lists all supported categories', async ({
   await expect(trigger).toContainText('Product')
 })
 
-for (const width of [1280, 1283, 1440]) {
+for (const width of [1280, 1283, 1440, 1600]) {
   test(`desktop tools use exactly two non-wrapping rows at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await openCalculator(page)
@@ -57,6 +57,11 @@ for (const width of [1280, 1283, 1440]) {
       expect(firstItemIsReachable).toBe(true)
       const allItemsFit = await row.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
       expect(allItemsFit).toBe(true)
+      const everyLabelFitsOnOneLine = await row.evaluate((element) => Array.from(element.querySelectorAll('button')).every((button) => {
+        const style = getComputedStyle(button)
+        return style.whiteSpace === 'nowrap' && button.scrollWidth <= button.clientWidth + 1
+      }))
+      expect(everyLabelFitsOnOneLine).toBe(true)
     }
 
     const pageOverflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)

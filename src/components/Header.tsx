@@ -101,7 +101,7 @@ export function Header({ onSaveScenario, onReset, onPrepareShareUrl, result, uni
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       {/* Top row: branding + main actions */}
-      <div className="container mx-auto px-4 sm:px-6 flex h-14 items-center justify-between gap-3 sm:h-auto sm:min-h-14 sm:flex-col sm:items-stretch sm:justify-center sm:gap-3 sm:py-3">
+      <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 flex h-14 items-center justify-between gap-3 sm:h-auto sm:min-h-14 sm:flex-col sm:items-stretch sm:justify-center sm:gap-3 sm:py-3">
         <div className="flex items-center gap-3 shrink-0 sm:w-full">
           <Button
             size="sm"
