@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
+test.use({ deviceScaleFactor: 2 })
+
 async function openCalculator(page: Page) {
   await page.goto('/')
   const explore = page.getByRole('button', { name: /Explore on my own/ })
@@ -26,10 +28,17 @@ test('Audit Log category filter always lists all supported categories', async ({
   await expect(trigger).toContainText('Product')
 })
 
-for (const width of [1280, 1440]) {
+for (const width of [1280, 1283, 1440]) {
   test(`desktop tools use exactly two non-wrapping rows at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await openCalculator(page)
+    const title = page.getByRole('heading', { name: 'Channel Calculator', exact: true })
+    const tutorial = page.getByRole('button', { name: 'Tutorial', exact: true })
+    await expect(title).toBeVisible()
+    await expect(tutorial).toBeVisible()
+    const titleBox = await title.boundingBox()
+    const tutorialBox = await tutorial.boundingBox()
+    expect(titleBox!.x + titleBox!.width).toBeLessThan(tutorialBox!.x)
     const rows = page.getByRole('tablist')
     await expect(rows).toHaveCount(2)
 
@@ -54,3 +63,11 @@ for (const width of [1280, 1440]) {
     expect(pageOverflows).toBe(false)
   })
 }
+
+test('intermediate widths use the compact selector instead of crowded tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await openCalculator(page)
+  await expect(page.getByLabel('Current view', { exact: true })).toBeVisible()
+  for (const tablist of await page.getByRole('tablist').all()) await expect(tablist).toBeHidden()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+})
